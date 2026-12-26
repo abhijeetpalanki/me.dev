@@ -43,7 +43,7 @@ export const PROJECTS: readonly Project[] = [
     name: "Sponsor Radar",
     tagline: "H-1B sponsor job search",
     description:
-      "Open frontend and fullstack roles at 56 companies, matched to each employer's certified H-1B filings. A GraphQL API batches the lookups, and a GitHub Action refreshes the job boards every night.",
+      "Open frontend and fullstack roles at 56 companies, matched to each employer's certified H-1B filings. A GitHub Action refreshes the job boards every night.",
     technologies: ["Next.js", "TypeScript", "Node.js", "GraphQL Yoga", "DataLoader"],
     live: "https://abhijeetpalanki-sponsor-radar.netlify.app",
     repo: "https://github.com/abhijeetpalanki/sponsor-radar",

@@ -188,7 +188,7 @@ const Stage = ({ stepsRef, awake, onAwake, onStatus, onFail }: StageProps) => {
           }}
           className="absolute top-0 left-0 opacity-0 transition-opacity duration-300"
         >
-          <span className="absolute bottom-2 left-0 font-display text-sm whitespace-nowrap text-stone-200 landscape:right-0 landscape:bottom-auto landscape:left-auto landscape:-translate-y-1/2 landscape:text-base">
+          <span className="absolute bottom-2 left-0 font-display text-sm whitespace-nowrap text-stone-200 landscape:bottom-auto landscape:-translate-y-1/2 landscape:text-base">
             {LABEL_TEXT[name]}
           </span>
         </span>

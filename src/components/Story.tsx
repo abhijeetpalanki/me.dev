@@ -53,8 +53,8 @@ const Step = ({ id, length, last = false, labelledBy, stepRef, children }: StepP
   >
     {/* Links to a step land a little way in, once the devices have settled. */}
     {id && <span id={id} className="absolute top-0 live:top-[34lvh]" />}
-    <div className="px-6 py-12 sm:px-10 live:sticky live:top-0 live:flex live:h-svh live:items-start live:py-0 live:pt-20 live:landscape:items-center live:landscape:pt-0 lg:px-16">
-      <div className="caption mx-auto w-full max-w-2xl live:mx-0 live:landscape:w-[32%] live:landscape:max-w-md live:group-data-shown:pointer-events-auto">
+    <div className="px-6 py-12 sm:px-10 live:sticky live:top-0 live:flex live:h-svh live:items-start live:py-0 live:pt-14 live:landscape:items-center live:landscape:pt-0 lg:px-16">
+      <div className="caption mx-auto w-full max-w-2xl live:mx-0 live:landscape:w-[29%] live:landscape:max-w-md live:group-data-shown:pointer-events-auto">
         {children}
       </div>
     </div>
@@ -83,7 +83,9 @@ const ProjectCaption = ({ project }: { project: Project }) => (
       {project.name}
     </h3>
     <p className="mt-1 text-amber">{project.tagline}</p>
-    <p className="mt-3 leading-relaxed text-pretty text-stone-300">{project.description}</p>
+    <p className="mt-3 text-[15px] leading-normal text-pretty text-stone-300 lg:text-base lg:leading-relaxed">
+      {project.description}
+    </p>
     <p className="mt-3 text-sm text-stone-400">{project.technologies.join(", ")}</p>
     <p className="mt-2 flex gap-6 text-sm">
       {project.live && (
@@ -169,7 +171,7 @@ const Story = () => {
             <div className="caption w-full max-w-md landscape:w-[36%] landscape:max-w-xl">
               <h1
                 id="name"
-                className="font-display text-[2.75rem] leading-none font-semibold tracking-tight text-white lg:text-7xl"
+                className="font-display text-[min(11vw,2.75rem)] leading-none font-semibold tracking-tight text-white lg:text-7xl"
               >
                 {NAME}
               </h1>
@@ -199,7 +201,7 @@ const Story = () => {
 
             <div className="caption mt-auto hidden justify-center live:flex landscape:absolute landscape:right-[14%] landscape:bottom-10 landscape:left-[42%]">
               {awake ? (
-                <p className="flex min-h-12 items-center text-sm text-stone-300">
+                <p className="flex min-h-12 items-center rounded-full bg-ground/80 px-6 text-sm text-stone-200">
                   Scroll to open them up
                 </p>
               ) : (
@@ -226,7 +228,7 @@ const Story = () => {
           />
           <h2
             id="apart-title"
-            className="font-display text-3xl leading-tight font-semibold tracking-tight text-balance text-white lg:text-5xl"
+            className="font-display text-3xl leading-tight font-semibold tracking-tight text-balance text-white lg:text-4xl xl:text-5xl"
           >
             Every screen comes apart the same way.
           </h2>
@@ -247,14 +249,14 @@ const Story = () => {
           />
           <p
             aria-hidden="true"
-            className="absolute hidden font-display text-3xl leading-tight font-semibold tracking-tight text-white transition-opacity duration-300 live:block live:group-data-locked:opacity-0 lg:text-5xl"
+            className="absolute hidden font-display text-3xl leading-tight font-semibold tracking-tight text-white transition-opacity duration-300 live:block live:group-data-locked:opacity-0 lg:text-4xl xl:text-5xl"
           >
             Take out the cores.
           </p>
           <div className="transition-[opacity,translate] duration-500 live:translate-y-3 live:opacity-0 live:group-data-locked:translate-y-0 live:group-data-locked:opacity-100">
             <h2
               id="merge-title"
-              className="font-display text-3xl leading-tight font-semibold tracking-tight text-balance text-white lg:text-5xl"
+              className="font-display text-3xl leading-tight font-semibold tracking-tight text-balance text-white lg:text-4xl xl:text-5xl"
             >
               One core. Three screens.
             </h2>

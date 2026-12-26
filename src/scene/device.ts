@@ -54,7 +54,7 @@ export class Device {
   readonly standingHeight: number;
 
   private readonly display: DeviceScreen;
-  private readonly displayMaterial: MeshStandardMaterial;
+  private readonly displayMaterial: MeshBasicMaterial;
   private readonly standby: Mesh<CircleGeometry, MeshBasicMaterial>;
   private readonly blockMeshes: { mesh: Mesh; rest: number; order: number }[] = [];
   private readonly support = new Group();
@@ -64,17 +64,9 @@ export class Device {
     this.spec = spec;
     this.coreFit = CORE_FIT[spec.id];
     this.display = new DeviceScreen(spec, textureSize);
+    // Unlit, so the projects keep their exact colors. setGlow turns it down to black for sleep.
     this.displayMaterial = this.keep(
-      new MeshStandardMaterial({
-        color: "#000000",
-        roughness: 0.35,
-        metalness: 0,
-        emissive: new Color("#ffffff"),
-        emissiveMap: this.display.texture,
-        emissiveIntensity: 0,
-        envMapIntensity: 0.12,
-        toneMapped: false,
-      }),
+      new MeshBasicMaterial({ map: this.display.texture, color: "#000000", toneMapped: false }),
     );
 
     this.buildScreen();
@@ -117,7 +109,7 @@ export class Device {
   }
 
   setGlow(intensity: number): void {
-    this.displayMaterial.emissiveIntensity = intensity;
+    this.displayMaterial.color.setScalar(intensity);
   }
 
   /** The small amber light that says something is alive in there, before anyone wakes it. */

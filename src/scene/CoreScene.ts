@@ -32,7 +32,7 @@ import {
   type WebGLRendererParameters,
 } from "three";
 import { Device } from "./device";
-import { blendPlacement, layoutFor, PROJECT_DEVICES, shotAt, type Layout } from "./framing";
+import { layoutFor, PROJECT_DEVICES, shotAt, standingAt, type Layout } from "./framing";
 import { createMarkSilhouette, MARK_DEPTH } from "./mark";
 import { COLORS } from "./palette";
 import type { Reel } from "./screen";
@@ -347,7 +347,7 @@ export class CoreScene {
   private placeDevices(pose: StoryPose): void {
     for (const id of DEVICE_IDS) {
       const device = this.devices[id];
-      const up = blendPlacement(this.layout.standing[id], this.layout.stage[id], pose.stage);
+      const up = standingAt(id, this.current, this.width / this.height);
       const flat = this.layout.flat[id];
       const { group } = device;
       const k = pose.tilt;
@@ -355,7 +355,7 @@ export class CoreScene {
       const lean = id === "laptop" ? -0.2 : id === "phone" ? -0.08 : 0;
       const floor = pose.stage * (CORE_FLOOR + STAGE_THICKNESS * MARK_DEPTH);
       const standing = device.standingHeight * up.scale + floor;
-      const floating = 0.35 + this.layout.gap * 2 + pose.lift * 1.35;
+      const floating = 0.35 + this.layout.gap * 2 + pose.lift * this.layout.lift;
       // A small hop clears the floor before the device lies down.
       const hop = Math.sin(Math.PI * clamp01(k)) * 0.35;
 
@@ -386,7 +386,7 @@ export class CoreScene {
       // Once a piece is home it stays, even while its device closes again.
       core.visible = reveal > 0.01 || travel > 0;
 
-      const lift = pose.lift * 1.35;
+      const lift = pose.lift * this.layout.lift;
       a.set(0, 0, (-this.layout.gap * 2 * pose.apart) / group.scale.x).applyMatrix4(group.matrixWorld);
       a.y -= lift;
       b.set(slot.x * stageScale, CORE_FLOOR, stageZ - slot.y * stageScale);
@@ -472,8 +472,8 @@ export class CoreScene {
     const portrait = aspect < 1;
 
     // Text sits on the left on wide windows and on top on tall ones. The scene gets the rest.
-    const roomX = !this.captions || portrait ? 1 : mix(0.98, 0.64, ramp(aspect, 1, 1.45));
-    const roomY = this.captions && portrait ? 0.6 : 0.92;
+    const roomX = !this.captions || portrait ? 1 : mix(0.98, 0.65, ramp(aspect, 1, 1.45));
+    const roomY = this.captions && portrait ? 0.56 : 0.92;
     const shiftX = (1 - roomX) / 2;
     const shiftY = this.captions && portrait ? (1 - roomY) / 2 - 0.02 : 0;
 
@@ -526,11 +526,13 @@ export class CoreScene {
     if (!this.onLabels) return;
     const shown = pose.apart > 0.82 && this.current < 2.02;
     const { gap, flat } = this.layout;
-    // Beside the kiosk's stack on wide windows, above its back edge on tall ones.
-    const place = flat.kiosk;
+    // Right of the phone's stack on wide windows, above the kiosk's back edge on tall ones.
     const portrait = this.width < this.height;
-    const x = place.x - (DEVICES.kiosk.width / 2) * place.scale - (portrait ? 0 : 0.14);
-    const z = portrait ? (-DEVICES.kiosk.height / 2) * place.scale : 0;
+    const id: DeviceId = portrait ? "kiosk" : "phone";
+    const place = flat[id];
+    const half = (DEVICES[id].width / 2) * place.scale;
+    const x = portrait ? place.x - half : place.x + half + 0.16;
+    const z = portrait ? (-DEVICES[id].height / 2) * place.scale : 0;
     const at = (level: number): { x: number; y: number; visible: boolean } => {
       const v = this.scratch.a.set(x, 0.35 + gap * level, z).project(this.camera);
       return {
