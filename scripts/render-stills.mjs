@@ -29,16 +29,8 @@ const bundle = await build({
 writeFileSync(out, bundle.outputFiles[0].contents);
 const { CoreScene } = await import(pathToFileURL(out).href);
 
-const reel = async (name, frames) => ({
-  image: await loadImage(path.join(root, "src/assets/projects", `play-${name}.webp`)),
-  frames,
-});
-const reels = await Promise.all([
-  reel("sponsor-radar", 3),
-  reel("sumday", 5),
-  reel("2048", 5),
-  reel("shirty", 1),
-]);
+const picture = (name) => loadImage(path.join(root, "src/assets/projects", `play-${name}.webp`));
+const [sponsorRadar, shirty] = await Promise.all([picture("sponsor-radar"), picture("shirty")]);
 
 // [file, width, height, story time, awake, leave room for text]
 const SHOTS = [
@@ -55,7 +47,12 @@ const SHOTS = [
 ];
 
 for (const [name, width, height, t, awake, captions] of SHOTS) {
-  const gl = createGL(width, height, { antialias: true, preserveDrawingBuffer: true }, { contextType: "webgl2" });
+  const gl = createGL(
+    width,
+    height,
+    { antialias: true, preserveDrawingBuffer: true },
+    { contextType: "webgl2" },
+  );
   const canvas = {
     width,
     height,
@@ -65,12 +62,12 @@ for (const [name, width, height, t, awake, captions] of SHOTS) {
     getContext: () => gl,
   };
   const scene = new CoreScene({ canvas, quality: "full", captions, renderer: { context: gl } });
-  scene.setReels(reels);
+  scene.setImages({ sponsorRadar, shirty });
   scene.resize(width, height, 1);
   if (awake) scene.wake(true);
   scene.scrollTo(t, true);
   // Let the project on screen play for a moment so the picture isn't its first frame.
-  for (let i = 0; i < (t >= 3 && t < 4 ? 1 : 34); i += 1) scene.render(0.1);
+  for (let i = 0; i < (t >= 3 && t < 4 ? 1 : t >= 4 && t < 5 ? 22 : 34); i += 1) scene.render(0.1);
 
   const pixels = new Uint8Array(width * height * 4);
   gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);

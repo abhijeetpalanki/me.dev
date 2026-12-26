@@ -3,11 +3,21 @@ import type { DeviceId } from "./types";
 /**
  * The whole story as a pure function of scroll.
  *
- * `t` counts steps: 0 is the opening, 1 "come apart", 2 "merge", then one step per project.
+ * `t` counts steps: 0 is the opening, 1 "come apart", 2 "merge", then one step per project, then
+ * experience, skills and contact.
  * 2.5 means halfway through the merge step. Nothing here knows about Three.js or the DOM, so
  * the choreography can be read, tuned and unit tested on its own.
  */
-export const STEP = { open: 0, apart: 1, merge: 2, projects: 3 } as const;
+export const STEP = {
+  open: 0,
+  apart: 1,
+  merge: 2,
+  projects: 3,
+  experience: 7,
+  skills: 8,
+  contact: 9,
+  end: 10,
+} as const;
 
 export interface CorePose {
   /** 0 inside its device, 1 in its slot in the finished mark. */
@@ -56,6 +66,9 @@ const snap = (t: number, start: number, end: number): number => {
 const spike = (t: number, start: number, peak: number, end: number): number =>
   t <= peak ? ramp(t, start, peak) : 1 - ramp(t, peak, end);
 
+/** During the merge the words wait for the devices to pass: the first line in between, the rest after. */
+export const MERGE_WORDS = { first: 2.27, firstEnd: 2.64, rest: 2.79 } as const;
+
 /** The last piece lands here. Everything after it is a consequence. */
 export const LOCK = 2.56;
 
@@ -80,3 +93,31 @@ export const poseAt = (t: number): StoryPose => {
     screens: 1 - 0.9 * (ramp(t, 1.9, 2.08) - ramp(t, 2.68, 2.8)),
   };
 };
+
+/**
+ * Scroll and story don't run at the same speed. Once the core is wired up the story holds still for a
+ * quarter of its step, so there is time to press it, then moves on. `raw` and the result both count steps.
+ */
+export const pace = (raw: number): number => {
+  const start: number = STEP.merge;
+  const f = raw - start;
+  if (f <= 0 || f >= 1) return raw;
+  if (f < 0.66) return start + (f / 0.66) * 0.85;
+  if (f < 0.9) return start + 0.85;
+  return start + 0.85 + ((f - 0.9) / 0.1) * 0.15;
+};
+
+/** The part of the experience step in which the drawers take turns. */
+const JOBS = { start: 0.1, end: 0.84 } as const;
+
+/** Which job is open at time `t`, or -1 outside the step. */
+export const jobAt = (t: number, count: number): number => {
+  const f = t - STEP.experience;
+  if (f < -0.04 || f > 1) return -1;
+  const x = clamp01((f - JOBS.start) / (JOBS.end - JOBS.start));
+  return Math.min(count - 1, Math.floor(x * count));
+};
+
+/** The middle of a job's share of the scroll, as a fraction of the step. Picking a job goes there. */
+export const jobPosition = (index: number, count: number): number =>
+  JOBS.start + ((index + 0.5) / count) * (JOBS.end - JOBS.start);

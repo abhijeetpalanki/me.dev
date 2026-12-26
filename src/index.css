@@ -7,11 +7,23 @@
  */
 @custom-variant live (html[data-scene="live"] &);
 
+/* The scene draws the menu's keys itself, so the header can drop its flat logo and line. */
+@custom-variant solid-menu (html[data-menu="solid"] &);
+
+/* Wide windows, by how much height they have for text beside the scene. */
+@custom-variant roomy (@media (orientation: landscape) and (min-height: 860px));
+@custom-variant short (@media (orientation: landscape) and (max-height: 499px));
+@custom-variant roomier (@media (orientation: landscape) and (min-height: 500px));
+
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
   --color-ground: #111111;
   --color-amber: #ffc24a;
+  /* Lands a little past the mark and settles back. */
+  --ease-spring: linear(
+    0, 0.18 7%, 0.53 16%, 0.84 25%, 1.03 34%, 1.075 42%, 1.05 52%, 1.005 65%, 0.993 76%, 1
+  );
 }
 
 :root {
@@ -23,6 +35,13 @@ html {
   scroll-behavior: smooth;
 }
 
+/* A phone on its side. Everything beside the scene is set in rem, so it steps down together. */
+@media (orientation: landscape) and (max-height: 499px) {
+  html[data-scene="live"] {
+    font-size: 13px;
+  }
+}
+
 /* One visible focus style for every link and button, keyboard only. */
 a:focus-visible,
 button:focus-visible {
@@ -32,27 +51,370 @@ button:focus-visible {
 }
 
 @layer components {
+  /*
+   * Buttons are solid: a visible front edge under the face, which the face sinks into when it is pressed.
+   * The same goes for the keys below, which stay down while they are chosen.
+   */
+  .button,
+  .key {
+    --edge: #3b3835;
+    @apply inline-flex items-center justify-center rounded-full text-sm font-medium;
+    box-shadow:
+      0 4px 0 var(--edge),
+      0 9px 14px rgb(0 0 0 / 0.4);
+    transition:
+      translate 0.22s var(--ease-spring),
+      box-shadow 0.22s var(--ease-spring),
+      color 0.2s,
+      background-color 0.2s,
+      border-color 0.2s;
+  }
+
   .button {
-    @apply inline-flex min-h-12 items-center justify-center rounded-full px-6 text-sm font-medium transition-[scale,background-color,border-color] duration-150 active:scale-[0.96];
+    @apply min-h-12 px-6;
+  }
+
+  .button.bg-white {
+    --edge: #a8a29e;
+  }
+
+  .button.bg-amber {
+    --edge: #a86f13;
+  }
+
+  .button:active,
+  .key:active,
+  .key[aria-pressed="true"] {
+    translate: 0 4px;
+    box-shadow:
+      0 0 0 var(--edge),
+      0 2px 4px rgb(0 0 0 / 0.4);
+    transition-duration: 0.07s;
+  }
+
+  .key {
+    @apply border border-stone-700 bg-[#1f1e1d] whitespace-nowrap text-stone-200 hover:border-amber;
+  }
+
+  .key[data-lit] {
+    --edge: #a86f13;
+    @apply border-amber bg-amber text-stone-950;
+  }
+
+  /* One job's words. They share a cell, and only the open drawer's are visible. */
+  .job-text {
+    grid-area: 1 / 1;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s;
+  }
+
+  .job-text[data-open] {
+    opacity: 1;
+    pointer-events: auto;
+    transition: opacity 0.35s 0.12s;
+  }
+
+  /* Comes up from the bottom edge, over the scene and solid, so nothing shows behind the text. */
+  .sheet {
+    margin: auto auto 0;
+    width: 100%;
+    max-width: 40rem;
+    max-height: 85svh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 1.5rem 1.5rem 0 0;
+    border-top: 1px solid #44403c;
+    background: #1a1918;
+    color: #d6d3d1;
+    pointer-events: auto;
+    translate: 0 100%;
+    transition:
+      translate 0.42s cubic-bezier(0.2, 0.8, 0.2, 1),
+      overlay 0.42s allow-discrete,
+      display 0.42s allow-discrete;
+  }
+
+  .sheet[open] {
+    translate: 0;
+  }
+
+  @starting-style {
+    .sheet[open] {
+      translate: 0 100%;
+    }
+  }
+
+  .sheet::backdrop {
+    background: rgb(0 0 0 / 0.6);
   }
 
   .text-link {
-    @apply inline-flex min-h-11 items-center text-stone-100 underline decoration-stone-500 underline-offset-[6px] transition-colors duration-150 hover:decoration-amber active:text-amber;
+    @apply inline-flex min-h-11 items-center text-stone-100 transition-colors duration-150 active:text-amber;
+  }
+
+  /* A quiet underline that amber draws over from the left. */
+  .underline-draw {
+    padding-bottom: 3px;
+    background:
+      linear-gradient(var(--color-amber), var(--color-amber)) 0 100% / 0 1.5px no-repeat,
+      linear-gradient(#78716c, #78716c) 0 100% / 100% 1px no-repeat;
+    transition: background-size 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  a:is(:hover, :focus-visible, :active) .underline-draw {
+    background-size:
+      100% 1.5px,
+      100% 1px;
+  }
+
+  /* A finger needs 44px even where the chip is drawn smaller. */
+  .hit::before {
+    content: "";
+    position: absolute;
+    inset: -3px -2px;
   }
 
   /* A step's caption. While the story runs, --shown follows the scroll. */
   .caption {
     opacity: var(--shown, 1);
-    translate: 0 calc((1 - var(--shown, 1)) * 14px);
+  }
+
+  html[data-scene="live"] .caption {
+    transition: opacity 0.16s linear;
+  }
+
+  /* While the view flies to another section, all text waits. */
+  html[data-flying] .caption {
+    opacity: 0;
+    transition: opacity 0.12s;
+  }
+
+  .chips {
+    scrollbar-width: none;
+  }
+
+  /* Opens to the height of its content. */
+  .drawer {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.38s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .drawer[data-open] {
+    grid-template-rows: 1fr;
+  }
+
+  .drawer-list > li {
+    opacity: 0;
+    translate: -10px 0;
+    transition:
+      opacity 0.3s,
+      translate 0.45s var(--ease-spring);
+  }
+
+  .drawer[data-open] .drawer-list > li {
+    opacity: 1;
+    translate: 0;
+  }
+
+  .mark-piece {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform 0.62s cubic-bezier(0.3, 0, 0.1, 1);
+  }
+
+  /* The bar beside a layer grows when that layer is lit in the scene. */
+  .layer-row::before {
+    content: "";
+    position: absolute;
+    inset: 10px auto 10px 0;
+    width: 2px;
+    border-radius: 2px;
+    background: #57534e;
+    transition:
+      background-color 0.25s,
+      inset 0.4s var(--ease-spring),
+      width 0.4s var(--ease-spring);
+  }
+
+  .layer-row:hover::before {
+    background: var(--color-amber);
+  }
+
+  .layer-row[aria-pressed="true"]::before {
+    inset: 6px auto 6px 0;
+    width: 5px;
+    background: var(--color-amber);
+  }
+
+  .layer-row {
+    transition: translate 0.35s var(--ease-spring);
+  }
+
+  .layer-row:active,
+  .layer-row[aria-pressed="true"] {
+    translate: 5px 0;
   }
 }
 
-/* Rows in the closing sections rise as they enter. Browsers without scroll timelines just show them. */
+/* While the story runs, a caption's lines come in one after another. */
+html[data-scene="live"] {
+  & .stagger > *,
+  & .when-linked > * {
+    transition:
+      opacity 0.4s,
+      translate 0.6s var(--ease-spring);
+    transition-delay: calc(var(--i, 0) * 55ms);
+  }
+
+  & .group[data-gone] .stagger > *,
+  & .group:not([data-linked]) .when-linked > * {
+    opacity: 0;
+    translate: 0 16px;
+    transition-duration: 0.15s;
+    transition-delay: 0s;
+  }
+
+  & .group:not([data-linked]) .when-linked {
+    pointer-events: none;
+  }
+}
+
+.stagger,
+.when-linked {
+  & > :nth-child(2) {
+    --i: 1;
+  }
+  & > :nth-child(3) {
+    --i: 2;
+  }
+  & > :nth-child(4) {
+    --i: 3;
+  }
+  & > :nth-child(5) {
+    --i: 4;
+  }
+  & > :nth-child(n + 6) {
+    --i: 5;
+  }
+}
+
+/* One-off entrances. */
+.letter {
+  animation: letter 0.7s var(--ease-spring) backwards;
+}
+
+.enter > * {
+  animation: enter 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  animation-delay: 0.32s;
+}
+
+.enter > :nth-child(2) {
+  animation-delay: 0.4s;
+}
+
+.enter > :nth-child(3) {
+  animation-delay: 0.48s;
+}
+
+.enter > :nth-child(4) {
+  animation-delay: 0.56s;
+}
+
+/* Text that replaces other text. */
+.swap {
+  animation: enter 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.bump {
+  animation: bump 0.35s var(--ease-spring);
+}
+
+.nudge {
+  animation: nudge 1.4s ease-in-out 4;
+}
+
+/* Something is on its way: a band of light passes over the button until the 3D is ready. */
+.shimmer {
+  background-image: linear-gradient(100deg, transparent 35%, rgb(255 255 255 / 0.16) 50%, transparent 65%);
+  background-size: 250% 100%;
+  animation: shimmer 1.6s linear infinite;
+}
+
+@keyframes letter {
+  from {
+    opacity: 0;
+    translate: 0 0.5em;
+    rotate: 8deg;
+  }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+
+@keyframes bump {
+  from {
+    scale: 1.5;
+  }
+}
+
+@keyframes nudge {
+  50% {
+    translate: 0 4px;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -60% 0;
+  }
+}
+
+/* Tied to the scroll. Browsers without scroll timelines just show the finished state. */
 @supports (animation-timeline: view()) {
   .rise {
     animation: rise linear both;
     animation-timeline: view();
-    animation-range: entry 5% entry 70%;
+    animation-range: entry 5% entry 80%;
+  }
+
+  li.chip {
+    animation: chip linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 100%;
+  }
+
+  li.chip:nth-child(3n + 2) {
+    animation-range: entry 20% entry 130%;
+  }
+
+  li.chip:nth-child(3n) {
+    animation-range: entry 40% entry 160%;
+  }
+
+  .draw-line {
+    animation: draw linear both;
+    animation-timeline: view();
+    animation-range: entry 45% exit 30%;
+  }
+
+  .shrink-bar {
+    animation: shrink linear both;
+    animation-timeline: view();
+    animation-range: cover 12% cover 42%;
+  }
+
+  .team-dot {
+    animation: pop linear both;
+    animation-timeline: view();
   }
 }
 
@@ -63,18 +425,41 @@ button:focus-visible {
   }
 }
 
+@keyframes chip {
+  from {
+    opacity: 0;
+    translate: 0 18px;
+  }
+}
+
+@keyframes draw {
+  from {
+    scale: 1 0;
+  }
+}
+
+@keyframes shrink {
+  from {
+    scale: 1 1;
+  }
+}
+
+@keyframes pop {
+  from {
+    scale: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
 
-  .rise {
-    animation: none;
-  }
-
   *,
   *::before,
   *::after {
+    animation: none !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
   }
 }

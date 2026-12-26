@@ -1,4 +1,4 @@
-import { clamp01 } from "./timeline";
+import { clamp01, STEP } from "./timeline";
 
 export interface StepBox {
   top: number;
@@ -15,11 +15,21 @@ export const progressAt = (scrollY: number, steps: readonly StepBox[]): number =
   return 0;
 };
 
-/** How visible step `index` is at time `t`. Captions cross-fade at each boundary. */
-export const captionOpacity = (t: number, index: number, last: number): number => {
-  const enter = index === 0 ? 1 : clamp01((t - (index - 0.02)) / 0.09);
+/**
+ * How far into its step each caption starts to leave. Always before the scene moves on, because the next
+ * thing to come in, or the last one to go, may cross the place where the words are.
+ */
+const leaveAt = (index: number): number => {
   // The opening clears out early, so the devices have the stage to themselves when they lift off.
-  const leaveAt = index === 0 ? 0.42 : 0.88;
-  const leave = index === last ? 1 : 1 - clamp01((t - (index + leaveAt)) / 0.1);
+  if (index === STEP.open) return 0.42;
+  if (index < STEP.projects) return 0.88;
+  return index < STEP.experience ? 0.78 : 0.84;
+};
+
+/** How visible step `index` is at time `t`. Captions fade out, the scene moves, and the next one fades in. */
+export const captionOpacity = (t: number, index: number, last: number): number => {
+  const enter =
+    index === 0 ? 1 : clamp01((t - (index + (index < STEP.experience ? 0.05 : 0.07))) / 0.08);
+  const leave = index === last ? 1 : 1 - clamp01((t - (index + leaveAt(index))) / 0.08);
   return Math.min(enter, leave);
 };

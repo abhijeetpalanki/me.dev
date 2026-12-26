@@ -1,4 +1,3 @@
-import Closing from "./components/Closing";
 import Navbar from "./components/Navbar";
 import Story from "./components/Story";
 
@@ -14,7 +13,6 @@ const App = () => (
     <Navbar />
     <main id="main" tabIndex={-1} className="outline-none">
       <Story />
-      <Closing />
     </main>
   </div>
 );

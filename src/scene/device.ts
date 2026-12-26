@@ -6,14 +6,19 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   type BufferGeometry,
+  type Intersection,
   type Material,
+  type Raycaster,
 } from "three";
 import { createMarkPiece } from "./mark";
 import { COLORS } from "./palette";
 import { panel, slab } from "./shapes";
-import { DeviceScreen, type Reel } from "./screen";
+import { DeviceScreen } from "./screens/DeviceScreen";
+import { InterfaceProgram } from "./screens/interface";
+import type { ScreenProgram } from "./screens/program";
+import { Spring } from "./spring";
 import { clamp01 } from "./timeline";
-import type { DeviceId, DeviceSpec, UiBlock } from "./types";
+import type { BlockKind, DeviceId, DeviceSpec, Layer, UiBlock } from "./types";
 
 const SHELL_COLOR: Record<DeviceId, string> = {
   kiosk: COLORS.porcelain,
@@ -32,9 +37,32 @@ const BLOCK_DEPTH: Record<UiBlock["kind"], number> = {
   button: 0.17,
 };
 
+const BLOCK_COLOR: Record<BlockKind, string> = {
+  bar: "#5b5d62",
+  media: "#9a9790",
+  card: "#f1eee7",
+  panel: "#d4d1c9",
+  button: "#2c2d31",
+};
+const BLOCK_KINDS = Object.keys(BLOCK_COLOR) as BlockKind[];
+
+/** Everything outside the layer someone picked drops to this much of its brightness. */
+const DIMMED = 0.22;
+
 const LAPTOP_BASE_DEPTH = 0.1;
 const LAPTOP_BASE_LENGTH = 1.92;
 const KIOSK_STAND_HEIGHT = 0.86;
+
+/** What a finger or a mouse landed on. */
+export interface Hit {
+  device: DeviceId;
+  part: "display" | "block" | "core" | "body";
+  /** Position on the display, 0 to 1, y down. */
+  x: number;
+  y: number;
+  kind: BlockKind | null;
+  distance: number;
+}
 
 /**
  * One device in three layers. The group sits at the middle of the panel with the screen facing +z:
@@ -53,17 +81,46 @@ export class Device {
   /** Distance from the floor to the middle of the panel when the device stands up. */
   readonly standingHeight: number;
 
+  /** The device's own interface. It is what the screen shows until a project takes over. */
+  readonly home: InterfaceProgram;
+  /** Turning it by hand, in radians. */
+  readonly turn = new Spring(0, 90, 11);
+  /** The dip when it is pressed. */
+  readonly press = new Spring(0, 420, 20);
+  /** The small lift under a mouse. */
+  readonly hover = new Spring(0, 160, 20);
+
   private readonly display: DeviceScreen;
+  private displayMesh: Mesh | null = null;
   private readonly displayMaterial: MeshBasicMaterial;
   private readonly standby: Mesh<CircleGeometry, MeshBasicMaterial>;
-  private readonly blockMeshes: { mesh: Mesh; rest: number; order: number }[] = [];
+  private readonly blockMeshes: { mesh: Mesh; rest: number; order: number; kind: BlockKind }[] = [];
+  private readonly blockMaterials = {} as Record<BlockKind, MeshStandardMaterial>;
+  private readonly kindLift = {} as Record<BlockKind, Spring>;
+  private readonly dimmable: Record<"screen" | "components", MeshStandardMaterial[]> = {
+    screen: [],
+    components: [],
+  };
+  private readonly baseColors = new Map<MeshStandardMaterial, Color>();
+  private readonly layerLift: Record<Layer, Spring> = {
+    screen: new Spring(0, 150, 17),
+    components: new Spring(0, 150, 17),
+    core: new Spring(0, 150, 17),
+  };
+  private readonly layerLight: Record<Layer, Spring> = {
+    screen: new Spring(1, 120, 22),
+    components: new Spring(1, 120, 22),
+    core: new Spring(1, 120, 22),
+  };
+  private readonly accent = { color: new Color(BLOCK_COLOR.button), k: 1, from: new Color() };
   private readonly support = new Group();
   private readonly disposables: (BufferGeometry | Material)[] = [];
 
   constructor(spec: DeviceSpec, textureSize: number) {
     this.spec = spec;
     this.coreFit = CORE_FIT[spec.id];
-    this.display = new DeviceScreen(spec, textureSize);
+    this.home = new InterfaceProgram(spec);
+    this.display = new DeviceScreen(spec, textureSize, this.home);
     // Unlit, so the projects keep their exact colors. setGlow turns it down to black for sleep.
     this.displayMaterial = this.keep(
       new MeshBasicMaterial({ map: this.display.texture, color: "#000000", toneMapped: false }),
@@ -99,17 +156,130 @@ export class Device {
           : spec.height / 2 + 0.02;
   }
 
-  play(reel: Reel | null): void {
-    this.display.play(reel);
+  run(program: ScreenProgram): void {
+    this.display.run(program);
   }
 
-  /** Returns true while the screen still has frames to show. */
+  get running(): ScreenProgram {
+    return this.display.running;
+  }
+
+  redraw(): void {
+    this.display.refresh();
+  }
+
+  /** Moves everything that isn't tied to the scroll. Returns true while something is still moving. */
   advance(seconds: number): boolean {
-    return this.display.advance(seconds);
+    let moving = this.display.advance(seconds);
+    const springs = [
+      this.turn,
+      this.press,
+      this.hover,
+      ...Object.values(this.kindLift),
+      ...Object.values(this.layerLift),
+      ...Object.values(this.layerLight),
+    ];
+    for (const spring of springs) moving = spring.step(seconds) || moving;
+
+    if (this.accent.k < 1) {
+      this.accent.k = Math.min(1, this.accent.k + seconds / 0.45);
+      moving = true;
+    }
+    this.paint();
+    return moving;
+  }
+
+  /** Singles out one kind of block, or none. */
+  setKind(kind: BlockKind | null): void {
+    for (const name of BLOCK_KINDS) this.kindLift[name].target = name === kind ? 1 : 0;
+    this.home.setFocus(kind);
+    this.display.refresh();
+  }
+
+  /** Singles out one layer: it moves out of the stack a little and the other two go dark. */
+  setLayer(layer: Layer | null): void {
+    for (const name of ["screen", "components", "core"] as const) {
+      this.layerLift[name].target = name === layer ? 1 : 0;
+      this.layerLight[name].target = layer === null || name === layer ? 1 : DIMMED;
+    }
+  }
+
+  /** Brightness of the core piece, which the scene draws itself. */
+  get coreLight(): number {
+    return this.layerLight.core.value;
+  }
+
+  get coreLift(): number {
+    return this.layerLift.core.value;
+  }
+
+  /** An update from the core arrived: the button changes on the screen and in the components layer. */
+  setAccent(hex: string): void {
+    this.accent.from.copy(this.baseColor(this.blockMaterials.button));
+    this.accent.color.set(hex);
+    this.accent.k = 0;
+    this.home.setAccent(hex);
+    this.press.kick(-5);
+  }
+
+  pick(raycaster: Raycaster): Hit | null {
+    if (!this.group.visible) return null;
+    const targets: Mesh[] = [];
+    this.group.traverseVisible((object) => {
+      if (object instanceof Mesh) targets.push(object);
+    });
+    if (this.core.visible) targets.push(this.core);
+    const [first] = raycaster.intersectObjects<Mesh>(targets, false);
+    if (!first) return null;
+    return this.describe(first);
+  }
+
+  private describe(first: Intersection<Mesh>): Hit {
+    // The display is a hair in front of the glass, so either of them counts as touching the screen.
+    const onDisplay = first.object === this.displayMesh && first.uv !== undefined;
+    const block = this.blockMeshes.find(({ mesh }) => mesh === first.object);
+    return {
+      device: this.spec.id,
+      part: onDisplay
+        ? "display"
+        : first.object.parent === this.components
+          ? "block"
+          : first.object === this.core
+            ? "core"
+            : "body",
+      x: onDisplay && first.uv ? first.uv.x : 0.5,
+      y: onDisplay && first.uv ? 1 - first.uv.y : 0.5,
+      kind: block?.kind ?? null,
+      distance: first.distance,
+    };
+  }
+
+  private baseColor(material: MeshStandardMaterial): Color {
+    const known = this.baseColors.get(material);
+    if (known) return known;
+    const color = material.color.clone();
+    this.baseColors.set(material, color);
+    return color;
+  }
+
+  private paint(): void {
+    const button = this.baseColor(this.blockMaterials.button);
+    if (this.accent.k < 1 || !button.equals(this.accent.color)) {
+      button.lerpColors(this.accent.from, this.accent.color, this.accent.k);
+    }
+    for (const layer of ["screen", "components"] as const) {
+      const light = this.layerLight[layer].value;
+      for (const material of this.dimmable[layer]) {
+        material.color.copy(this.baseColor(material)).multiplyScalar(light);
+      }
+    }
+    for (const kind of BLOCK_KINDS) {
+      this.blockMaterials[kind].emissiveIntensity = Math.max(0, this.kindLift[kind].value) * 0.75;
+    }
   }
 
   setGlow(intensity: number): void {
-    this.displayMaterial.color.setScalar(intensity);
+    this.displayMaterial.color.setScalar(intensity * this.layerLight.screen.value);
   }
 
   /** The small amber light that says something is alive in there, before anyone wakes it. */
@@ -125,14 +295,19 @@ export class Device {
    */
   pose(tilt: number, apart: number, gap: number): void {
     this.components.visible = apart > 0.002;
-    this.components.position.z = -gap * apart;
+    const step = gap * 0.16 * apart;
+    this.components.position.z =
+      -gap * apart + (this.layerLift.components.value - this.layerLift.screen.value) * step;
     // Until the tray has cleared the shell the blocks stay folded flat, so nothing pokes through the glass.
     const unfold = Math.max(0.02, clamp01((apart - 0.05) / 0.14));
-    for (const { mesh, rest, order } of this.blockMeshes) {
+    for (const { mesh, rest, order, kind } of this.blockMeshes) {
       // Blocks leave the tray one after another once there is room for them.
       const rise = clamp01((apart - 0.3 - order * 0.035) / 0.38);
       mesh.scale.z = unfold;
-      mesh.position.z = rest * unfold + 0.24 * rise * rise * (3 - 2 * rise);
+      mesh.position.z =
+        rest * unfold +
+        0.24 * rise * rise * (3 - 2 * rise) +
+        this.kindLift[kind].value * 0.2 * rise;
     }
 
     if (this.spec.id === "laptop") {
@@ -178,6 +353,8 @@ export class Device {
       new MeshStandardMaterial({ color: "#08080a", roughness: 0.18, metalness: 0.1 }),
     );
 
+    this.dimmable.screen.push(shell);
+
     this.add(this.group, slab(width, height, depth, radius), shell);
     const face = this.add(
       this.group,
@@ -193,6 +370,7 @@ export class Device {
       false,
     );
     display.position.z = depth / 2 + 0.003;
+    this.displayMesh = display;
 
     if (id === "laptop") this.buildKeyboard(shell);
     if (id === "kiosk") this.buildStand(shell, glass);
@@ -264,13 +442,20 @@ export class Device {
     const tray = this.keep(
       new MeshStandardMaterial({ color: COLORS.tray, roughness: 0.6, metalness: 0.4 }),
     );
-    const materials: Record<UiBlock["kind"], MeshStandardMaterial> = {
-      bar: this.keep(new MeshStandardMaterial({ color: "#5b5d62", roughness: 0.6 })),
-      media: this.keep(new MeshStandardMaterial({ color: "#9a9790", roughness: 0.7 })),
-      card: this.keep(new MeshStandardMaterial({ color: "#f1eee7", roughness: 0.7 })),
-      panel: this.keep(new MeshStandardMaterial({ color: "#d4d1c9", roughness: 0.7 })),
-      button: this.keep(new MeshStandardMaterial({ color: "#2c2d31", roughness: 0.35 })),
-    };
+    this.dimmable.components.push(tray);
+    for (const kind of BLOCK_KINDS) {
+      const material = this.keep(
+        new MeshStandardMaterial({
+          color: BLOCK_COLOR[kind],
+          roughness: kind === "button" ? 0.35 : 0.7,
+          emissive: new Color(COLORS.ember),
+          emissiveIntensity: 0,
+        }),
+      );
+      this.blockMaterials[kind] = material;
+      this.kindLift[kind] = new Spring(0, 210, 17);
+      this.dimmable.components.push(material);
+    }
 
     this.add(this.components, slab(width - 0.04, height - 0.04, 0.05, radius), tray);
     ui.forEach((block, order) => {
@@ -279,15 +464,11 @@ export class Device {
       const mesh = this.add(
         this.components,
         slab(block.w * w - inset, block.h * h, depth, 0.035),
-        materials[block.kind],
+        this.blockMaterials[block.kind],
       );
       const rest = 0.025 + depth / 2;
-      mesh.position.set(
-        (block.x + block.w / 2 - 0.5) * w,
-        (0.5 - block.y - block.h / 2) * h,
-        rest,
-      );
-      this.blockMeshes.push({ mesh, rest, order });
+      mesh.position.set((block.x + block.w / 2 - 0.5) * w, (0.5 - block.y - block.h / 2) * h, rest);
+      this.blockMeshes.push({ mesh, rest, order, kind: block.kind });
     });
     this.group.add(this.components);
   }

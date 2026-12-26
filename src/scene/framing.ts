@@ -1,5 +1,5 @@
 import type { DeviceId } from "./types";
-import { ramp } from "./timeline";
+import { ramp, STEP } from "./timeline";
 
 export interface Placement {
   x: number;
@@ -73,26 +73,65 @@ interface Key {
 
 const LANDSCAPE_KEYS: readonly Key[] = [
   { t: 0, shot: { target: [0, 1.5, 0], azimuth: 0.16, elevation: 0.1, width: 6.4, height: 3.7 } },
-  { t: 0.5, shot: { target: [0, 1.5, 0], azimuth: 0.02, elevation: 0.14, width: 6.2, height: 3.7 } },
-  { t: 1.2, shot: { target: [0.5, 1.75, 0], azimuth: -0.36, elevation: 0.52, width: 8.1, height: 5.1 } },
-  { t: 1.9, shot: { target: [0.5, 1.75, 0], azimuth: -0.24, elevation: 0.5, width: 8.1, height: 5.1 } },
+  {
+    t: 0.5,
+    shot: { target: [0, 1.5, 0], azimuth: 0.02, elevation: 0.14, width: 6.2, height: 3.7 },
+  },
+  {
+    t: 1.2,
+    shot: { target: [0.08, 1.75, 0], azimuth: -0.36, elevation: 0.52, width: 8.6, height: 5.1 },
+  },
+  {
+    t: 1.9,
+    shot: { target: [0.08, 1.75, 0], azimuth: -0.24, elevation: 0.5, width: 8.6, height: 5.1 },
+  },
   { t: 2.18, shot: { target: [0, 0.2, 0], azimuth: -0.1, elevation: 0.86, width: 4.6, height: 3 } },
-  { t: 2.56, shot: { target: [0, 0.15, 0], azimuth: 0.04, elevation: 0.94, width: 3.7, height: 2.7 } },
-  { t: 2.64, shot: { target: [0, 0.15, 0], azimuth: 0.05, elevation: 0.94, width: 3.7, height: 2.7 } },
-  { t: 2.84, shot: { target: [0, 1.7, 0], azimuth: 0.24, elevation: 0.46, width: 7, height: 5.2 } },
-  { t: 2.9, shot: { target: [0, 1.7, 0], azimuth: 0.24, elevation: 0.46, width: 7, height: 5.2 } },
+  {
+    t: 2.56,
+    shot: { target: [0, 0.15, 0], azimuth: 0.04, elevation: 0.94, width: 3.7, height: 2.7 },
+  },
+  {
+    t: 2.64,
+    shot: { target: [0, 0.15, 0], azimuth: 0.05, elevation: 0.94, width: 3.7, height: 2.7 },
+  },
+  {
+    t: 2.84,
+    shot: { target: [-0.4, 1.7, 0], azimuth: 0.24, elevation: 0.46, width: 7.3, height: 5.2 },
+  },
+  {
+    t: 2.9,
+    shot: { target: [-0.4, 1.7, 0], azimuth: 0.24, elevation: 0.46, width: 7.3, height: 5.2 },
+  },
 ];
 
 const PORTRAIT_KEYS: readonly Key[] = [
-  { t: 0, shot: { target: [0, 1.95, 0], azimuth: 0.12, elevation: 0.12, width: 4.1, height: 5 } },
-  { t: 0.5, shot: { target: [0, 1.6, 0], azimuth: 0.02, elevation: 0.16, width: 3.9, height: 4.2 } },
+  { t: 0, shot: { target: [0, 1.62, 0], azimuth: 0.12, elevation: 0.12, width: 4.1, height: 3.9 } },
+  { t: 0.5, shot: { target: [0, 1.6, 0], azimuth: 0.02, elevation: 0.16, width: 4, height: 4 } },
   { t: 1.2, shot: { target: [0, 2.2, 0], azimuth: -0.3, elevation: 0.5, width: 5.6, height: 6.2 } },
-  { t: 1.9, shot: { target: [0, 2.2, 0], azimuth: -0.16, elevation: 0.48, width: 5.6, height: 6.2 } },
-  { t: 2.18, shot: { target: [0, 0.2, 0], azimuth: -0.08, elevation: 0.86, width: 3.6, height: 3 } },
-  { t: 2.56, shot: { target: [0, 0.15, 0], azimuth: 0.03, elevation: 0.94, width: 3, height: 2.7 } },
-  { t: 2.64, shot: { target: [0, 0.15, 0], azimuth: 0.03, elevation: 0.94, width: 3, height: 2.7 } },
-  { t: 2.84, shot: { target: [0, 2.2, 0], azimuth: 0.14, elevation: 0.44, width: 5.6, height: 6.2 } },
-  { t: 2.9, shot: { target: [0, 2.2, 0], azimuth: 0.14, elevation: 0.44, width: 5.6, height: 6.2 } },
+  {
+    t: 1.9,
+    shot: { target: [0, 2.2, 0], azimuth: -0.16, elevation: 0.48, width: 5.6, height: 6.2 },
+  },
+  {
+    t: 2.18,
+    shot: { target: [0, 0.2, 0], azimuth: -0.08, elevation: 0.86, width: 3.6, height: 3 },
+  },
+  {
+    t: 2.56,
+    shot: { target: [0, 0.15, 0], azimuth: 0.03, elevation: 0.94, width: 3, height: 2.7 },
+  },
+  {
+    t: 2.64,
+    shot: { target: [0, 0.15, 0], azimuth: 0.03, elevation: 0.94, width: 3, height: 2.7 },
+  },
+  {
+    t: 2.84,
+    shot: { target: [0, 2.2, 0], azimuth: 0.14, elevation: 0.44, width: 5.6, height: 6.2 },
+  },
+  {
+    t: 2.9,
+    shot: { target: [0, 2.2, 0], azimuth: 0.14, elevation: 0.44, width: 5.6, height: 6.2 },
+  },
 ];
 
 /** Project steps in page order: which device each one plays on. */
@@ -135,20 +174,21 @@ const queuePlacement = (device: DeviceId, t: number): Placement => {
 export const standingAt = (device: DeviceId, t: number, aspect: number): Placement => {
   const start = layoutFor(aspect).standing[device];
   if (t < 2.8) return start;
-  const queued = blendPlacement(start, queuePlacement(device, t), ramp(t, 2.86, 3.12));
-  // For the last look all three line up again. Tall windows are too narrow for the overlapping version.
-  return blendPlacement(queued, LANDSCAPE.standing[device], ramp(t, 6.86, 7.12));
+  return blendPlacement(start, queuePlacement(device, t), ramp(t, 2.86, 3.12));
 };
+
+/** The sections after the projects stand further along the same floor, far enough apart to stay out of view. */
+export const PLACE_X = { experience: 13, skills: 26, contact: 39 } as const;
 
 const closeUp = (device: DeviceId, aspect: number): Shot => {
   const portrait = aspect < 1;
-  const size: Record<DeviceId, { y: number; width: number; height: number }> = {
-    laptop: { y: 1, width: portrait ? 3.15 : 3.8, height: 2.6 },
-    phone: { y: 0.92, width: 2, height: 2.5 },
-    kiosk: { y: 1.8, width: 2.3, height: 4.1 },
+  const size: Record<DeviceId, { x: number; y: number; width: number; height: number }> = {
+    laptop: { x: portrait ? 0.18 : 0.28, y: 1, width: portrait ? 3.55 : 3.9, height: 2.6 },
+    phone: { x: 0, y: 0.98, width: 2, height: portrait ? 2.2 : 2.5 },
+    kiosk: { x: 0, y: 1.8, width: 2.3, height: 4.1 },
   };
   return {
-    target: [0, size[device].y, 0],
+    target: [size[device].x, size[device].y, 0],
     azimuth: -0.14,
     elevation: 0.13,
     width: size[device].width,
@@ -156,12 +196,40 @@ const closeUp = (device: DeviceId, aspect: number): Shot => {
   };
 };
 
-const wide = (aspect: number): Shot =>
-  aspect >= 1
-    ? { target: [0, 1.4, 0], azimuth: -0.12, elevation: 0.2, width: 6.6, height: 4 }
-    : { target: [-0.2, 1.4, 0], azimuth: -0.06, elevation: 0.24, width: 7, height: 4.2 };
+/** Views of the last three sections, and how deep into the step each one holds. */
+const sectionKeys = (aspect: number): Key[] => {
+  const portrait = aspect < 1;
+  const experience: Shot = {
+    target: [PLACE_X.experience + 0.1, 1.55, 0.75],
+    azimuth: -0.3,
+    elevation: 0.54,
+    width: 5.1,
+    height: portrait ? 4.8 : 4.5,
+  };
+  const skills: Shot = {
+    target: [PLACE_X.skills, 0.2, portrait ? 0.12 : 0],
+    azimuth: -0.06,
+    elevation: portrait ? 1.08 : 0.92,
+    width: portrait ? 5.3 : 7.7,
+    height: portrait ? 6.2 : 4.6,
+  };
+  const contact: Shot = {
+    target: [PLACE_X.contact, 1.22, 0.3],
+    azimuth: -0.26,
+    elevation: portrait ? 0.55 : 0.42,
+    width: 5.1,
+    height: 3.8,
+  };
+  return [
+    { t: STEP.experience + 0.12, shot: experience },
+    { t: STEP.experience + 0.88, shot: experience },
+    { t: STEP.skills + 0.12, shot: skills },
+    { t: STEP.skills + 0.88, shot: skills },
+    { t: STEP.contact + 0.12, shot: contact },
+  ];
+};
 
-const blend = (a: Shot, b: Shot, k: number): Shot => ({
+export const blendShots = (a: Shot, b: Shot, k: number): Shot => ({
   target: [
     mix(a.target[0], b.target[0], k),
     mix(a.target[1], b.target[1], k),
@@ -177,15 +245,17 @@ export const shotAt = (t: number, aspect: number): Shot => {
   const keys: Key[] = [...(aspect >= 1 ? LANDSCAPE_KEYS : PORTRAIT_KEYS)];
   PROJECT_DEVICES.forEach((device, i) => {
     const shot = closeUp(device, aspect);
-    keys.push({ t: 3.12 + i, shot }, { t: 3.78 + i, shot });
+    keys.push(
+      { t: 3.12 + i, shot },
+      { t: (i === PROJECT_DEVICES.length - 1 ? 3.87 : 3.8) + i, shot },
+    );
   });
-  const last = 3 + PROJECT_DEVICES.length;
-  keys.push({ t: last + 0.1, shot: wide(aspect) });
+  keys.push(...sectionKeys(aspect));
 
   const next = keys.findIndex((key) => key.t > t);
   if (next === -1) return keys[keys.length - 1].shot;
   if (next === 0) return keys[0].shot;
   const from = keys[next - 1];
   const to = keys[next];
-  return blend(from.shot, to.shot, ramp(t, from.t, to.t));
+  return blendShots(from.shot, to.shot, ramp(t, from.t, to.t));
 };
