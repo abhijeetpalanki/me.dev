@@ -1,9 +1,11 @@
-import React, { StrictMode } from "react";
+import { StrictMode } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import "./index.css";
-import App from "./App.jsx";
+import App from "./App";
 
 const container = document.getElementById("root");
+if (!container) throw new Error("index.html has no #root element");
+
 const app = (
   <StrictMode>
     <App />

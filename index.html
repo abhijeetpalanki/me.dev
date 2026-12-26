@@ -11,8 +11,28 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..500&family=Space+Grotesk:wght@500..600&display=swap"
     />
+    <script>
+      // Decide before the first paint whether this visitor gets the 3D story or the still version.
+      (function () {
+        var live = false;
+        try {
+          var gl = document
+            .createElement("canvas")
+            .getContext("webgl2", { failIfMajorPerformanceCaveat: true });
+          live =
+            !!gl &&
+            !matchMedia("(prefers-reduced-motion: reduce)").matches &&
+            !(navigator.connection && navigator.connection.saveData);
+          var release = gl && gl.getExtension("WEBGL_lose_context");
+          if (release) release.loseContext();
+        } catch (error) {
+          live = false;
+        }
+        document.documentElement.dataset.scene = live ? "live" : "still";
+      })();
+    </script>
     <title>Abhijeet Palanki · Lead Technology Architect</title>
     <meta name="description" content="Lead Technology Architect: AI and generative AI, enterprise solutions, web and frontend, mobile applications, kiosk development and digital transformation. I build ordering flows and find out why they break." />
     <meta property="og:type" content="website" />
@@ -26,18 +46,6 @@
   </head>
   <body>
     <div id="root"></div>
-    <noscript>
-      <style>
-        /* Without JavaScript, show sections that would otherwise wait to fade in. */
-        #root [style*="opacity"] { opacity: 1 !important; transform: none !important; }
-      </style>
-      <p style="color:#d6d3d1;font-family:sans-serif;padding:2rem">
-        Abhijeet Palanki, Lead Technology Architect.
-        <a href="/resume.pdf" style="color:#d8b4fe">Resume (PDF)</a> ·
-        <a href="https://www.linkedin.com/in/abhijeetpalanki/" style="color:#d8b4fe">LinkedIn</a> ·
-        <a href="https://github.com/abhijeetpalanki" style="color:#d8b4fe">GitHub</a>
-      </p>
-    </noscript>
-    <script type="module" src="/src/main.jsx"></script>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

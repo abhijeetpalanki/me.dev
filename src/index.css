@@ -1,8 +1,21 @@
 @import "tailwindcss";
 
+/*
+ * index.html sets data-scene="live" before the first paint when the 3D story can run.
+ * Everything else (no WebGL, reduced motion, data saver, no JavaScript) gets the same page with still
+ * pictures in the normal flow. `live:` styles only apply to the first case.
+ */
+@custom-variant live (html[data-scene="live"] &);
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --color-ground: #111111;
+  --color-amber: #ffc24a;
+}
+
 :root {
-  font-family: "Inter", sans-serif;
-  background: #111111;
+  background: var(--color-ground);
   color-scheme: dark;
 }
 
@@ -13,18 +26,55 @@ html {
 /* One visible focus style for every link and button, keyboard only. */
 a:focus-visible,
 button:focus-visible {
-  outline: 2px solid #d8b4fe;
+  outline: 2px solid var(--color-amber);
   outline-offset: 4px;
-  border-radius: 4px;
+  border-radius: 6px;
 }
 
-/* Section anchors land below the top edge instead of flush against it. */
-section[id] {
-  scroll-margin-top: 2rem;
+@layer components {
+  .button {
+    @apply inline-flex min-h-12 items-center justify-center rounded-full px-6 text-sm font-medium transition-[scale,background-color,border-color] duration-150 active:scale-[0.96];
+  }
+
+  .text-link {
+    @apply inline-flex min-h-11 items-center text-stone-100 underline decoration-stone-500 underline-offset-[6px] transition-colors duration-150 hover:decoration-amber active:text-amber;
+  }
+
+  /* A step's caption. While the story runs, --shown follows the scroll. */
+  .caption {
+    opacity: var(--shown, 1);
+    translate: 0 calc((1 - var(--shown, 1)) * 14px);
+  }
+}
+
+/* Rows in the closing sections rise as they enter. Browsers without scroll timelines just show them. */
+@supports (animation-timeline: view()) {
+  .rise {
+    animation: rise linear both;
+    animation-timeline: view();
+    animation-range: entry 5% entry 70%;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+
+  .rise {
+    animation: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
   }
 }
