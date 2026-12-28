@@ -1,0 +1,44 @@
+[build]
+  command = "npm run build"
+  publish = "out"
+  # Only main is built. A push to any other branch is skipped, so nothing goes online before it's merged. Netlify skips a build when this command succeeds.
+  ignore = "test \"$BRANCH\" != \"main\""
+
+[build.environment]
+  NODE_VERSION = "22"
+  NEXT_TELEMETRY_DISABLED = "1"
+  # "on" once form detection and the email notice are switched on for this site in Netlify. Until then the note opens in the visitor's own email.
+  NEXT_PUBLIC_NOTES = "off"
+
+# The older site kept the resume here, and links to it are out in the world.
+[[redirects]]
+  from = "/resume.pdf"
+  to = "/abhijeet-palanki-resume.pdf"
+  status = 301
+
+# The names of these files change with their contents, so a browser can keep them for good.
+[[headers]]
+  for = "/_next/static/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# Text copies of the pages that the menu loads. They aren't pages, so search engines leave them out.
+[[headers]]
+  for = "/*.txt"
+  [headers.values]
+    X-Robots-Tag = "noindex"
+
+[[headers]]
+  for = "/rooms/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=(), payment=()"
+    Strict-Transport-Security = "max-age=31536000"
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self' data: blob:; object-src 'self'; base-uri 'self'; form-action 'self' mailto:; frame-ancestors 'none'"

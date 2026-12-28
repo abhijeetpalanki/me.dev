@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <title>Form for the host</title>
+  </head>
+  <body>
+    <!-- Nobody visits this page. Netlify reads it after a build, to know which form it may take in. The fields have to match src/lib/note.ts. -->
+    <form name="note" method="POST" data-netlify="true" netlify-honeypot="website" hidden>
+      <input type="hidden" name="form-name" value="note" />
+      <input type="hidden" name="subject" data-remove-prefix value="A note from your website" />
+      <input type="email" name="email" />
+      <textarea name="note"></textarea>
+      <input name="website" />
+    </form>
+  </body>
+</html>
