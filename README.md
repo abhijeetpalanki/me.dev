@@ -43,8 +43,8 @@ The server sends the name, the title, the menu and the logo as plain HTML and CS
 
 A note can go two ways:
 
-- **`NEXT_PUBLIC_NOTES` is `off`** (as it is in `netlify.toml` now): the form opens an email with the note in it, and says so.
-- **It is `on`**: the page hands the note to Netlify Forms, which mails it on. There is no key and no server code. `public/__forms.html` tells Netlify which fields to expect, and `src/lib/note.ts` sends them.
+- **`NEXT_PUBLIC_NOTES` is `off`**: the form opens an email with the note in it, and says so.
+- **It is `on`** (as it is in `netlify.toml` now): the page hands the note to Netlify Forms, which mails it on. There is no key and no server code. `public/__forms.html` tells Netlify which fields to expect, and `src/lib/note.ts` sends them.
 
 Switch it on in this order, or notes get lost without anyone knowing:
 

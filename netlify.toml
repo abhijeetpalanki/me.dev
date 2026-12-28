@@ -7,8 +7,8 @@
 [build.environment]
   NODE_VERSION = "22"
   NEXT_TELEMETRY_DISABLED = "1"
-  # "on" once form detection and the email notice are switched on for this site in Netlify. Until then the note opens in the visitor's own email.
-  NEXT_PUBLIC_NOTES = "off"
+  # Form detection and the email notice are switched on for this site in Netlify. "off" makes the note open in the visitor's own email again.
+  NEXT_PUBLIC_NOTES = "on"
 
 # The older site kept the resume here, and links to it are out in the world.
 [[redirects]]
