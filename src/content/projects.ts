@@ -10,13 +10,22 @@ export interface Project {
   code?: string;
   /** It can be played in its room. */
   play?: boolean;
+  /** How it was built, in three steps. */
+  built?: Built;
 }
+export interface Built {
+  problem: string;
+  choice: string;
+  why: string;
+}
+/** The three steps of how something was built, in order. */
+export const STEPS_BUILT = [["The problem", "problem"], ["My choice", "choice"], ["Why", "why"]] as const;
 const LIVE = (n: string) => `https://abhijeetpalanki-${n}.netlify.app`, CODE = (n: string) => `https://github.com/abhijeetpalanki/${n}`;
 export const PROJECTS: readonly Project[] = [
-  { name: "Sumday", line: "A daily number puzzle.", tech: "Expo, React Native, TypeScript", open: "https://sumday-abhiyourpal.netlify.app", code: CODE("Sumday"), play: true },
-  { name: "Sponsor Radar", line: "Tracks jobs at companies that sponsor visas.", read: "Numbers read Dec 27, 2026.", tech: "Next.js, TypeScript, GraphQL", open: LIVE("sponsor-radar"), code: CODE("sponsor-radar"), play: true },
+  { name: "Sumday", line: "A daily number puzzle.", tech: "Expo, React Native, TypeScript", open: "https://sumday-abhiyourpal.netlify.app", code: CODE("Sumday"), play: true, built: { problem: "Everyone should get the same five puzzles each day, and every one has to be solvable.", choice: "The date itself makes the puzzles, and a solver checks each target first.", why: "There's no server to run, no accounts, and nothing collected about the player." } },
+  { name: "Sponsor Radar", line: "Tracks jobs at companies that sponsor visas.", read: "Numbers read Dec 27, 2026.", tech: "Next.js, TypeScript, GraphQL", open: LIVE("sponsor-radar"), code: CODE("sponsor-radar"), play: true, built: { problem: "Which companies hiring frontend engineers really sponsor visas?", choice: "I join public visa filings with 56 job boards every night, and save the result as one file.", why: "A visitor never waits on 56 job boards, and one that fails can't break a page." } },
   { name: "2048", line: "The sliding number game.", tech: "React, Sass", open: LIVE("2048"), code: CODE("2048"), play: true },
-  { name: "Muse", line: "14 novels, with story maps and a reader that keeps bookmarks.", tech: "Next.js", open: LIVE("muse-novels"), play: true },
+  { name: "Muse", line: "14 novels, with story maps and a reader that keeps bookmarks.", tech: "Next.js", open: LIVE("muse-novels"), play: true, built: { problem: "I wanted my novels to feel more real to the reader.", choice: "A 3D scene beside the text changes with the paragraph you're reading.", why: "The scene follows the story, so you never have to stop reading to look for it." } },
   { name: "Shirty", line: "Color a T-shirt in 3D and put a logo on it.", tech: "React Three Fiber, Framer Motion", open: LIVE("shirty"), code: CODE("Shirty"), play: true },
   { name: "Beat Maker", line: "Six pads, six sounds.", tech: "JavaScript", open: LIVE("beatmaker"), code: CODE("Beat-Maker"), play: true },
   { name: "Mapped", line: "Events from history on a world map, with filters and favorites.", tech: "Next.js, TypeScript, Leaflet", open: LIVE("mapped"), code: CODE("Mapped"), play: true },

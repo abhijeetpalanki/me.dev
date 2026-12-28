@@ -107,7 +107,8 @@ export class House extends Rooms {
   feel(name, sec = 1.6) { this.mood = { name, until: this.t + sec }; }
   tell(text) { this.onSay?.(text); }
   /** Rolls a screen down in front of the room, with a picture of the live project on it. False rolls it up again. */
-  screen(on) { this.shows = on && this.view >= 0 && this.view < 8 ? this.view : -1; if (this.shows >= 0) { this.touch(); this.played[this.shows] ??= this.t; } }
+  /** step: a drawing of how it was built in place of the picture, 0 to 2. */
+  screen(on, step = -1) { this.shows = on && this.view >= 0 && this.view < 8 ? this.view : -1; this.step_ = this.shows >= 0 ? step : -1; if (this.shows >= 0) { this.touch(); this.played[this.shows] ??= this.t; } }
 
   // ---- Sumday
   slot(i) { return V(SPOT[SUM].x + S_SLOT[i], SPOT[SUM].y + S_TILE / 2 + 0.003, S_Z); }

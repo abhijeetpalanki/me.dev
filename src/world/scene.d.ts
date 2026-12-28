@@ -43,7 +43,7 @@ export interface House {
   opening(room: number): string;
   touch(): void;
   /** Rolls down a picture of the live project, or puts it away. */
-  screen(on: boolean): void;
+  screen(on: boolean, step?: number): void;
   hit(ray: Ray): { what: string };
   sweep(dx: number): void;
   roll(dx: number): void;

@@ -15,7 +15,8 @@ export interface LiveState {
   told: Told | null;
   job: number;
   crew: { robot: number; skill: CrewSkill | null; place: Workplace | null };
-  house: { view: number; drawer: number; told: string };
+  /** built: which step of how it was built is told, -1 for none. */
+  house: { view: number; drawer: number; told: string; built: number };
   story: { shown: boolean; part: number; line: number; tip: string };
   /** card: beside the picture instead of on the paper. small: the paper has no room for everything at once. near: it fills a small screen, to write on. */
   note: { shown: boolean; mode: "compact" | "write" | "thanks"; card: boolean; small: boolean; near: boolean };
@@ -32,7 +33,7 @@ export const FIRST: LiveState = {
   told: null,
   job: 0,
   crew: { robot: -1, skill: null, place: null },
-  house: { view: -1, drawer: -1, told: "" },
+  house: { view: -1, drawer: -1, told: "", built: -1 },
   story: { shown: false, part: 0, line: -1, tip: "" },
   note: { shown: false, mode: "write", card: false, small: false, near: false },
   say: "",

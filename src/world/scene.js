@@ -20,6 +20,7 @@ import { Heart } from "./heart.js";
 import { Squat } from "./squat.js";
 import { Board, Curtain, POINT, SHARE, Sparks } from "./extras.js";
 import * as S from "./shaders.js";
+import { DRAWN, HIGH, sketch, WIDE } from "./sketches.js";
 
 const { Vector3, Vector4 } = THREE;
 /** The words on the robot's board are easy to read from this width on, in pixels. */
@@ -285,15 +286,19 @@ export class Stage {
   }
   /** The screen that rolls down in front of a room, with a picture of the live project. The pictures load the first time they are needed. */
   buildScreen() {
-    const g = new THREE.PlaneGeometry(1, 1), none = new THREE.DataTexture(new Uint8Array([20, 17, 14, 255]), 1, 1); none.needsUpdate = true; this.blankPicture = none; this.pictures = new Map(); this.rolled = 0; this.rolledFor = -1;
+    const g = new THREE.PlaneGeometry(1, 1), none = new THREE.DataTexture(new Uint8Array([20, 17, 14, 255]), 1, 1); none.needsUpdate = true; this.blankPicture = none; this.pictures = new Map(); this.rolled = 0; this.rolledFor = -1; this.drawings = new Map(); this.drawn = -1; this.penAt = 0;
     this.screenMesh = this.plainMesh(g, this.material(`uniform vec4 uAt; varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*viewMatrix*vec4(uAt.x+position.x*uAt.w,uAt.y+position.y*uAt.w*.625,uAt.z,1.); }`,
-      `precision highp float; uniform sampler2D uPicture; uniform vec2 uDown; varying vec2 vUv; void main(){ float y=1.-vUv.y; if(y>uDown.x) discard; vec2 e=min(vUv,1.-vUv)*vec2(1.6,1.); float edge=min(min(e.x,e.y),uDown.x-y), rim=1.-smoothstep(.012,.018,edge); vec3 c=pow(texture2D(uPicture,vec2(vUv.x,vUv.y)).rgb,vec3(1.1)); gl_FragColor=vec4(mix(c,vec3(.98,.68,.30),rim),1.); }`, { side: THREE.DoubleSide }, { uAt: { value: new Vector4() }, uDown: { value: new THREE.Vector2() }, uPicture: { value: none } }), 4); this.world.add(this.screenMesh);
+      `precision highp float; uniform sampler2D uPicture; uniform vec2 uDown,uPen; varying vec2 vUv; void main(){ float y=1.-vUv.y; if(y>uDown.x) discard; vec2 e=min(vUv,1.-vUv)*vec2(1.6,1.); float edge=min(min(e.x,e.y),uDown.x-y), rim=1.-smoothstep(.012,.018,edge); vec3 c; if(uPen.x>.5){ vec3 s=texture2D(uPicture,vec2(vUv.x,y)).rgb; float a=s.r, t=s.g/max(a,.02), near=uPen.y-t; a*=smoothstep(-.004,.012,near); vec3 ink=mix(vec3(.98,.66,.28),vec3(.93,.89,.80),clamp(s.b/max(s.r,.02),0.,1.)); c=mix(vec3(.030,.025,.021),ink*(1.+1.4*exp(-near*26.)*step(uPen.y,.999)),a); } else c=pow(texture2D(uPicture,vec2(vUv.x,vUv.y)).rgb,vec3(1.1)); gl_FragColor=vec4(mix(c,vec3(.98,.68,.30),rim),1.); }`, { side: THREE.DoubleSide }, { uAt: { value: new Vector4() }, uDown: { value: new THREE.Vector2() }, uPen: { value: new THREE.Vector2() }, uPicture: { value: none } }), 4); this.world.add(this.screenMesh);
   }
   /** Fetches the picture of one project, once. load gives back a texture. */
   picture(i) { if (!this.loadPicture || this.pictures.has(i)) return; this.pictures.set(i, null); this.loadPicture(i).then((t) => { t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; this.pictures.set(i, t); }, () => this.pictures.delete(i)); }
+  /** The drawing for one step of how a project was built. Made when it is first asked for. */
+  drawing(room, step) {
+    const key = room * 3 + step; let t = this.drawings.get(key); if (!t) { t = new THREE.DataTexture(new Uint8Array(sketch(this.makeCanvas, room, step, TYPE.family)), WIDE, HIGH); Object.assign(t, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 4 }); t.needsUpdate = true; this.drawings.set(key, t); } return t;
+  }
   stepScreen(dt) {
-    const H = this.house, want = this.goal === "house" && !this.change ? (H.shows ?? -1) : -1, has = want >= 0 && this.pictures.get(want); if (want >= 0 && this.rolled === 0) this.rolledFor = want; const down = has && want === this.rolledFor; this.rolled = clamp(this.rolled + (down ? dt / 0.5 : -dt / 0.3)); const m = this.screenMesh, U = m.material.uniforms; m.visible = this.rolled > 0 && this.rolledFor >= 0; if (!m.visible) return;
-    const o = SPOT[this.rolledFor], u = this.rolled; U.uAt.value.set(o.x, o.y + 0.5, 0.565, 1.24); U.uDown.value.x = u * u * (3 - 2 * u) * 1.001; U.uPicture.value = this.pictures.get(this.rolledFor) ?? this.blankPicture;
+    const H = this.house, want = this.goal === "house" && !this.change ? (H.shows ?? -1) : -1, step = want >= 0 && DRAWN.includes(want) ? (H.step_ ?? -1) : -1, has = want >= 0 && (step >= 0 || this.pictures.get(want)); if (want >= 0 && this.rolled === 0) this.rolledFor = want; const down = has && want === this.rolledFor; this.rolled = this.calm ? (down ? 1 : 0) : clamp(this.rolled + (down ? dt / 0.5 : -dt / 0.3)); if (down && this.drawn !== step) { this.drawn = step; this.penAt = 0; } if (this.rolled > 0.7) this.penAt = this.calm ? 1 : Math.min(1, this.penAt + dt / 1.7); if (!this.rolled) this.drawn = -1; const m = this.screenMesh, U = m.material.uniforms; m.visible = this.rolled > 0 && this.rolledFor >= 0; if (!m.visible) return;
+    const o = SPOT[this.rolledFor], u = this.rolled; U.uAt.value.set(o.x, o.y + 0.5, 0.565, 1.24); U.uDown.value.x = u * u * (3 - 2 * u) * 1.001; U.uPen.value.set(this.drawn >= 0 ? 1 : 0, this.penAt * 1.02); U.uPicture.value = this.drawn >= 0 ? this.drawing(this.rolledFor, this.drawn) : (this.pictures.get(this.rolledFor) ?? this.blankPicture);
   }
   /** Writes every fixed word of the house on its picture, in rows. */
   drawHouse() { for (const step of this.drawingHouse()) void step; }

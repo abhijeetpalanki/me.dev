@@ -422,6 +422,22 @@ html[data-single][data-section="home"]:not([data-view="live"]) :is(.name, .role)
 .work .acts {
   margin-top: 12px;
 }
+/* how a project was built, in three lines */
+.built {
+  margin: 12px 0 0;
+  padding-left: 14px;
+  border-left: 2px solid var(--gold);
+}
+.built > div + div {
+  margin-top: 8px;
+}
+.built dt {
+  color: var(--gold);
+  font-weight: 600;
+}
+.built dd {
+  margin: 0;
+}
 .ways li {
   display: flex;
   flex-wrap: wrap;
@@ -1399,6 +1415,13 @@ body:has(.lost) .controls {
   .card .acts .button {
     padding: 0 10px;
     font-size: 14px;
+  }
+}
+/* on a short phone the room keeps its height, although one more button stands under it */
+@media (max-height: 610px) and (max-width: 559px) {
+  .card.tells-how .gold,
+  .card.tells-how .told {
+    display: none;
   }
 }
 @media (max-width: 340px) {

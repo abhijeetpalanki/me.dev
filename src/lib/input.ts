@@ -92,7 +92,7 @@ export class Input {
     }
     this.down = { ...p, px: p.x, py: p.y, at: p.t, speed: 0 };
     const { who, hit } = stage.point(p.x, p.y, true);
-    if (stage.goal === "house") {
+    if (stage.goal === "house" && director.state.house.built < 0) {
       const { view } = stage.house;
       if (view === 1) this.down.holds = "dish";
       else if (view === 3) this.down.holds = "page";
@@ -179,6 +179,14 @@ export class Input {
   private liftInHouse(was: Down, dx: number, dy: number, far: number, flat: boolean, pace: number): boolean {
     const { stage, director } = this;
     const { house } = stage;
+    const { built } = director.state.house;
+    if (built >= 0) {
+      // the screen is down: a tap goes on, a swipe leads to the next project, or down and out
+      if (far < 14) director.tellBuilt(built + 1);
+      else if (flat && far > 40) director.along(dx < 0 ? 1 : -1);
+      else if (!flat && dy > 56) stage.visit(-1);
+      return true;
+    }
     if (house.leaf?.held) {
       house.let(pace > 0.5 && Math.abs(dx) > 24);
       return true;
@@ -295,6 +303,13 @@ export class Input {
     const { house } = stage;
     const direction = key in DIRECTIONS ? DIRECTIONS[key as keyof typeof DIRECTIONS] : null;
     const side = direction === "left" ? -1 : direction === "right" ? 1 : 0;
+    const { built } = director.state.house;
+    if (built >= 0) {
+      if (key === "Escape") director.tellBuilt(-1);
+      else if (key === "Enter" || key === " ") director.tellBuilt(built + 1);
+      else if (side) director.tellBuilt(Math.max(0, Math.min(2, built + side)));
+      if (key !== "PageDown" && key !== "PageUp") return true;
+    }
     if (key === "Escape") {
       if (house.view >= 0) stage.visit(-1);
       else director.turnTo("home");

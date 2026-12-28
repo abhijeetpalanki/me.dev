@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 
 import { ProjectItem } from "@/components/words/ProjectList";
-import { PROJECTS, SMALL } from "@/content/projects";
+import { PROJECTS, SMALL, STEPS_BUILT } from "@/content/projects";
 import type { Director } from "@/lib/director";
 import type { LiveState } from "@/lib/live-state";
 import { PREVIEW } from "@/lib/preview";
@@ -13,7 +13,7 @@ import { Dialog } from "./Dialog";
 const TOTAL = PROJECTS.length + SMALL.length;
 
 export function HouseCard({ director, house }: { director: Director; house: LiveState["house"] }) {
-  const { view, drawer, told } = house;
+  const { view, drawer, told, built } = house;
   const [all, setAll] = useState(false);
   const shown = useRef("");
   const opens = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -31,6 +31,19 @@ export function HouseCard({ director, house }: { director: Director; house: Live
       shown.current = "";
     };
   }, [view, drawer]);
+  const how = built >= 0 ? project?.built : undefined;
+  const wasBuilt = useRef(-1);
+  useEffect(() => {
+    // the buttons change with every step, so the keyboard goes on at the first one, or where it came from
+    const from = wasBuilt.current;
+    wasBuilt.current = built;
+    if (byKey.current && from !== built) card.current?.querySelector<HTMLElement>(built < 0 ? ".how" : ".acts button")?.focus({ preventScroll: true });
+    if (from !== built) byKey.current = false;
+  }, [built]);
+  const tell = (e: MouseEvent, step: number) => {
+    byKey.current = e.detail === 0;
+    director.tellBuilt(step);
+  };
   const visit = (e: MouseEvent, to: number, at = -1) => {
     byKey.current = e.detail === 0;
     director.visit(to, at);
@@ -51,29 +64,59 @@ export function HouseCard({ director, house }: { director: Director; house: Live
   };
 
   return (
-    <section ref={card} className={project ? "card house with-arrows" : "card house slim"} aria-label="Projects">
+    <section ref={card} className={project ? `card house with-arrows${project.built && !how ? " tells-how" : ""}` : "card house slim"} aria-label="Projects">
       {project ? (
         <>
           <Arrow way="back" label="Previous project" onPress={() => director.along(-1)} />
-          <div className="card-text">
-            <p className="gold">{project.tech ?? `Drawer ${drawer + 1} of ${SMALL.length}`}</p>
-            <h2>{project.name}</h2>
-            <p>{project.read ? `${project.line} ${project.read}` : project.line}</p>
-            {told ? <p className="told">{told}</p> : null}
-            <div className="acts">
-              <a className="button" href={project.open} target="_blank" rel="noopener" onClick={open}>
-                Open<span className="sr"> {project.name} (opens in a new tab)</span>
-              </a>
-              {project.code ? (
-                <a className="button quiet" href={project.code} target="_blank" rel="noopener">
-                  Code<span className="sr"> of {project.name} (opens in a new tab)</span>
-                </a>
-              ) : null}
-              <button type="button" className="button quiet" onClick={(e) => visit(e, -1)}>
-                All rooms
-              </button>
+          {how ? (
+            <div className="card-text" key="how">
+              <p className="gold">
+                How I built {project.name}, {built + 1} of {STEPS_BUILT.length}
+              </p>
+              <h2>{STEPS_BUILT[built][0]}</h2>
+              <p>{how[STEPS_BUILT[built][1]]}</p>
+              <div className="acts">
+                <button type="button" className="button" onClick={(e) => tell(e, built + 1)}>
+                  {built < STEPS_BUILT.length - 1 ? "Next" : "Back to the room"}
+                </button>
+                {built > 0 ? (
+                  <button type="button" className="button quiet" onClick={(e) => tell(e, built - 1)}>
+                    Back
+                  </button>
+                ) : null}
+                {built < STEPS_BUILT.length - 1 ? (
+                  <button type="button" className="button quiet" onClick={(e) => tell(e, -1)}>
+                    Close
+                  </button>
+                ) : null}
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="card-text" key="room">
+                <p className="gold">{project.tech ?? `Drawer ${drawer + 1} of ${SMALL.length}`}</p>
+                <h2>{project.name}</h2>
+                <p>{project.read ? `${project.line} ${project.read}` : project.line}</p>
+                {told ? <p className="told">{told}</p> : null}
+                <div className="acts">
+                  <a className="button" href={project.open} target="_blank" rel="noopener" onClick={open}>
+                    Open<span className="sr"> {project.name} (opens in a new tab)</span>
+                  </a>
+                  {project.code ? (
+                    <a className="button quiet" href={project.code} target="_blank" rel="noopener">
+                      Code<span className="sr"> of {project.name} (opens in a new tab)</span>
+                    </a>
+                  ) : null}
+                    <button type="button" className="button quiet" onClick={(e) => visit(e, -1)}>
+                    All rooms
+                  </button>
+                {project.built ? (
+                    <button type="button" className="button quiet how" onClick={(e) => tell(e, 0)}>
+                      How I built it
+                    </button>
+                  ) : null}
+                </div>
+            </div>
+          )}
           <Arrow way="on" label="Next project" onPress={() => director.along(1)} />
         </>
       ) : (

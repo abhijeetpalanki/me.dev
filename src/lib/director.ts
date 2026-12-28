@@ -1,7 +1,7 @@
 import type { SectionId } from "@/content/site";
 import { SECTIONS } from "@/content/site";
 import { JOBS } from "@/content/jobs";
-import { PROJECTS, RADAR, SMALL } from "@/content/projects";
+import { PROJECTS, RADAR, SMALL, STEPS_BUILT } from "@/content/projects";
 import { CREW, MEDAL, skillsAt, type CrewSkill, type Workplace } from "@/content/skills";
 import { STORY } from "@/content/story";
 import { TOLD, type Told } from "@/content/told";
@@ -547,6 +547,7 @@ export class Director {
   }
   /** The words of a section, before its picture is there. */
   private show(id: SectionId): void {
+    if (this.stage?.whole) this.stage.house.screen(false);
     this.canvas.setAttribute("aria-label", LABEL[id]);
     this.set({
       section: id,
@@ -556,7 +557,7 @@ export class Director {
       told: null,
       job: id === "jobs" ? 0 : this.state.job,
       crew: { robot: -1, skill: null, place: null },
-      house: { view: -1, drawer: -1, told: "" },
+      house: { view: -1, drawer: -1, told: "", built: -1 },
       ...(id === "about" ? {} : { story: { ...this.state.story, shown: false } }),
       ...(id === "contact" ? {} : { note: { ...this.state.note, shown: false } }),
     });
@@ -655,7 +656,7 @@ export class Director {
     stage.onVisit = (view, drawer = -1, byItself = false) => {
       const project = view === 8 ? SMALL[drawer] : PROJECTS[view];
       const told = view === 0 ? house.advice() : view === 1 ? `${RADAR.all} open roles in all.` : view > 2 && view < 8 ? house.opening(view) : "";
-      this.set({ house: { view, drawer, told: this.words(told) }, ...(project && !byItself ? { say: `${project.name}. ${project.line}` } : {}) });
+      this.set({ house: { view, drawer, told: this.words(told), built: -1 }, ...(project && !byItself ? { say: `${project.name}. ${project.line}` } : {}) });
       if (view >= 0 && view < 8) stage.picture(view);
       this.refresh();
     };
@@ -680,7 +681,7 @@ export class Director {
     house.onWin = () => navigator.vibrate?.([12, 40, 12]);
     house.onPing = () => navigator.vibrate?.(6);
     // it doesn't play on while everything is paused, a list is open, or someone has a button picked with the keyboard
-    house.hold = () => this.held || !!document.querySelector("dialog[open]") || !!document.activeElement?.matches(".card :focus-visible");
+    house.hold = () => this.held || this.state.house.built >= 0 || !!document.querySelector("dialog[open]") || !!document.activeElement?.matches(".card :focus-visible");
     stage.loadPicture = async (room) => {
       const { TextureLoader } = await import("three");
       return new TextureLoader().loadAsync(`${this.options.host.dataset.pictures}${room}.webp`);
@@ -718,7 +719,8 @@ export class Director {
       }
       case "projects": {
         const touring = stage.whole && stage.house.touring;
-        const { view } = this.state.house;
+        const { view, built } = this.state.house;
+        if (built >= 0) return built < 2 ? "Tap the screen for the next step" : "Tap the screen to see the room again";
         if (view < 0) return touring ? "It'll show you around. Touch to choose" : "Tap a room, or a drawer below";
         if (view === 8) return "Tap another drawer, or the arrows";
         return touring ? "Playing by itself. Touch to take over" : IN_ROOM[view];
@@ -763,6 +765,17 @@ export class Director {
       const to = (at + step + all) % all;
       if (to < 8) s.visit(to);
       else s.visit(8, to - 8);
+    });
+  }
+  /** Tells how the project of this room was built, one step of three at a time, with a drawing. -1 and 3 lead back to the room. */
+  tellBuilt(step: number): void {
+    this.act((s) => {
+      const how = s.whole ? PROJECTS[s.house.view]?.built : undefined;
+      if (!how) return;
+      const built = step >= 0 && step < STEPS_BUILT.length ? step : -1;
+      s.house.screen(built >= 0, built);
+      const [name, key] = STEPS_BUILT[Math.max(0, built)];
+      this.set({ house: { ...this.state.house, built }, say: built < 0 ? "Back in the room" : `${name}. ${how[key]}` });
     });
   }
   /** Rolls down a picture of the live project. True when there is one, so the link can wait for it. */

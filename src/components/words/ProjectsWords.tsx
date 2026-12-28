@@ -8,7 +8,7 @@ export function ProjectsWords() {
       <h2>The eight I would show first</h2>
       <ul className="works">
         {PROJECTS.map((p) => (
-          <ProjectItem key={p.name} project={p} level="h3" />
+          <ProjectItem key={p.name} project={p} level="h3" how />
         ))}
       </ul>
       <h2>{SMALL.length} more</h2>
