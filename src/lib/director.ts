@@ -366,8 +366,36 @@ export class Director {
     // the robot's sign hangs at the top of a room, so there it stays below the buttons
     else if (frame === "low") stage.setRoom(this.state.section === "projects" ? 42 : 10, h - menuTop + 6, cardRight);
     else stage.setRoom(24, h - dockTop + 6, cardRight);
+    this.fitSign(stage);
     const pixels = Math.min(devicePixelRatio || 1, this.levels[stage.level]?.pixels ?? 2) * this.pixels;
     if (stage.w !== w || stage.h !== h || this.canvas.width !== Math.floor(w * pixels)) stage.resize(w, h, pixels);
+  }
+  /** The robot's board stays clear of the name, the links, the buttons and the list of parts, at any size of the window or the letters. */
+  private fitSign(stage: Stage): void {
+    const { w, headBottom } = this.room;
+    const at = (selector: string) => {
+      const r = document.querySelector(selector)?.getBoundingClientRect();
+      return r && r.height > 0 ? r : null;
+    };
+    const words = [at(".name a"), at(".role"), at(".head .links li:last-child")].filter((r) => r !== null);
+    const who = { right: Math.max(0, ...words.map((r) => r.right)), bottom: Math.max(0, ...words.map((r) => r.bottom)) };
+    const buttons = [at(".view-switch"), at(".pause")].filter((r) => r !== null);
+    const controls = { left: Math.min(w, ...buttons.map((r) => r.left)), bottom: Math.max(0, ...buttons.map((r) => r.bottom)) };
+    const list = at(".near");
+    const right = (list?.left ?? w) - 8;
+    // between the name and the buttons there can be room up to the top of the window
+    const gap = { left: who.right + 12, right: Math.min(right, controls.left - 12) };
+    const over = gap.right - gap.left > Math.max(340, w * 0.4) ? { ...gap, top: 14 } : { left: 10, right, top: headBottom + 4 };
+    stage.setSign(over, {
+      left: [
+        [who.right + 12, 10],
+        [14, who.bottom + 6],
+      ],
+      right: [
+        [gap.right, 10],
+        [right, controls.bottom + 6],
+      ],
+    });
   }
   attachNames(names: readonly HTMLElement[]): void {
     this.names = names;

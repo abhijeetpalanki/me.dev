@@ -23,6 +23,8 @@ export class Sparks {
   }
 }
 
+/** The board with its gold edge is this wide in the room at size 1, this much of that high, and the corner that points down sticks out this much. */
+export const PLATE = 2.47, SHARE = 0.97 / 2.47, POINT = 0.116 / 2.47;
 /** The board: cream with a gold edge, like the ones in the house, and a corner that points at the robot. */
 export class Board {
   constructor(stage) {
@@ -36,10 +38,20 @@ export class Board {
     this.text = text; const c = this.ink, W = 1024, H = 384, rows = text.split("\n"); c.clearRect(0, 0, W, H); c.fillStyle = "#fff"; c.textAlign = "center"; c.textBaseline = "middle"; let s = Math.min(98, (H * 0.86) / rows.length); const font = () => (c.font = `700 ${s}px ${TYPE.family}, system-ui, sans-serif`); font(); const w = Math.max(...rows.map((r) => c.measureText(r).width)); if (w > W * 0.92) { s *= (W * 0.92) / w; font(); } rows.forEach((r, i) => c.fillText(r, W / 2, H / 2 + (i - (rows.length - 1) / 2) * s * 1.12 + s * 0.04));
     const d = c.getImageData(0, 0, W, H).data, out = this.map.image.data; for (let y = 0; y < H; y++) out.set(d.subarray((H - 1 - y) * W * 4, (H - y) * W * 4), y * W * 4); this.map.needsUpdate = true;
   }
-  /** above: over the head, for tall windows. Otherwise it is beside the head. */
-  step(dt, above) {
-    this.k = this.s.calm ? this.goal : clamp(this.k + (this.goal > this.k ? dt / 0.34 : -dt / 0.2)); const u = this.k; this.all.visible = u > 0.001; if (!this.all.visible) return; const e = u * u * (3 - 2 * u) + 0.07 * Math.sin(Math.PI * u), t = this.s.time, bob = this.s.calm || this.s.still ? 0 : 0.018 * Math.sin(t * 1.7);
-    if (above) { this.all.position.set(0.12, 6.62 + bob, 0.5); this.beak.position.set(-0.1, -0.46, -0.004); this.all.rotation.set(0.02, 0, 0); } else { this.all.position.set(2.3, 5.42 + bob, 0.45); this.beak.position.set(-1.21, -0.08, -0.004); this.all.rotation.set(0, -0.12, 0); } this.all.scale.setScalar(Math.max(0.001, e) * (above ? 1.36 : 1.16));
+  /**
+   * sign: where on the screen the board may be, in pixels. It hangs over the head, or stands beside it, whichever has room for words
+   * that can be read. It is laid out in pixels after the camera has moved, so it never lies on the page's own words and buttons.
+   */
+  step(dt) {
+    const s = this.s; this.k = s.calm ? this.goal : clamp(this.k + (this.goal > this.k ? dt / 0.34 : -dt / 0.2)); const u = this.k; this.all.visible = u > 0.001; if (!this.all.visible) return;
+    const e = u * u * (3 - 2 * u) + 0.07 * Math.sin(Math.PI * u), t = s.time, bob = s.calm || s.still ? 0 : 0.018 * Math.sin(t * 1.7), c = s.camera, R = s.signRoom(), z = R.side ? 0.45 : 0.5;
+    const flat = (x, y, d) => { const v = V(x, y, d).project(c); return [((v.x + 1) / 2) * s.w, ((1 - v.y) / 2) * s.h]; }, head = flat(0, 5.45, 0.3), one = (flat(1, 5.45, z)[0] - flat(0, 5.45, z)[0]) || 1, W = R.wide, H = W * SHARE;
+    let x, y; if (R.side) { x = head[0] + R.side * (R.gap * one + W / 2); y = flat(0, 5.42 + bob, z)[1]; } else { x = flat(0.12, 6, z)[0]; y = flat(0, 5.95 + bob, z)[1] - W * POINT - 3 - H / 2; }
+    x = Math.min(Math.max(x, R.left + W / 2), R.right - W / 2); y = Math.min(Math.max(y, R.top + H / 2), R.bottom - H / 2);
+    // back from the screen to where that is in the room, at the depth of the board
+    const p = V((x / s.w) * 2 - 1, 1 - (y / s.h) * 2, 0.5).unproject(c).sub(c.position), k = (z - c.position.z) / p.z, at = c.position.clone().addScaledVector(p, k), size = W / PLATE / one, to = clamp((head[0] - x) / one / size, -1.05, 1.05);
+    this.all.position.copy(at); this.all.quaternion.copy(c.quaternion); this.all.scale.setScalar(Math.max(0.001, e) * size); this.now = { x, y, w: W, h: H, k: e };
+    if (R.side) this.beak.position.set(-1.21 * R.side, clamp((y - head[1]) / one / size, -0.3, 0.3), -0.004); else this.beak.position.set(to, -0.46, -0.004);
   }
 }
 

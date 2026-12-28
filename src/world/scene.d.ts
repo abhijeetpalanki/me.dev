@@ -128,6 +128,8 @@ export class Stage {
   setLevel(level: number): void;
   resize(width: number, height: number, pixels: number): void;
   setRoom(top: number, bottom: number, left?: number): void;
+  /** Where the page leaves room for the robot's board, in pixels: over its head, and beside it. */
+  setSign(over: { left: number; right: number; top: number }, beside: { left: readonly (readonly [end: number, top: number])[]; right: readonly (readonly [end: number, top: number])[] }): void;
   start(at?: readonly [number, number] | null): void;
   step(seconds: number): void;
   render(): void;

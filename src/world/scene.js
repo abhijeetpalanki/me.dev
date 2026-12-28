@@ -18,10 +18,12 @@ import { Bounce } from "./bounce.js";
 import { Cricket } from "./cricket.js";
 import { Heart } from "./heart.js";
 import { Squat } from "./squat.js";
-import { Board, Curtain, Sparks } from "./extras.js";
+import { Board, Curtain, POINT, SHARE, Sparks } from "./extras.js";
 import * as S from "./shaders.js";
 
 const { Vector3, Vector4 } = THREE;
+/** The words on the robot's board are easy to read from this width on, in pixels. */
+const READS = 250;
 const clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b);
 const ARMS = new Set(Object.entries(BONES).filter(([k]) => /^(arm|fore|elbow|hand|brow|f\d|th[abc])/.test(k)).map((e) => e[1]));
 const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -373,6 +375,19 @@ export class Stage {
   /** Parts of the screen kept free for words and buttons, in pixels. */
   setRoom(top, bottom, left = 0) { this.room = [top, bottom]; this.leftGoal = left; if (!this.eyeAt) [this.top, this.bottom] = this.room; }
 
+  /** Where the page leaves room for the robot's board, in pixels: over its head, and beside it. */
+  setSign(over, beside) { this.sign = { over, beside }; }
+  /** The place for the board in this window, and how wide it is there. side: 1 right of the head, -1 left of it, 0 over it. */
+  signRoom() {
+    const S = this.sign, W = this.w, H = this.h, L = this.leftGoal ?? 0, over = S?.over ?? { left: 8, right: W - 8, top: (this.room?.[0] ?? 0) + 8 }, [top, bottom] = this.room ?? [0, 0], one = Math.min((H - top - bottom) / 6.15, (W - L) / 3.5), mid = (W + L) / 2;
+    // beside: as big as it always was there, unless the page leaves less. Too small to read, and it goes over the head
+    const free = H - Math.max(over.top, top) - bottom, wide = Math.min(over.right - over.left, Math.max(3.36 * Math.min(free / 7.5, (W - L) / 3.5), Math.min(READS, free * 0.95))), above = { side: 0, ...over, bottom: H - bottom, wide };
+    if (this.tall && wide >= READS - 24) return above;
+    // next to the head at its own height, or lower, under what stands in the corner of the page. Where it reaches down to the arms, it stays clear of them
+    let best = null; const big = Math.max(2.87 * one, READS), low = (big * SHARE) / one > 1.35; for (const side of [1, -1]) for (const [end, high] of S?.beside[side > 0 ? "right" : "left"] ?? [[side > 0 ? W - 8 : L + 8, 8]]) { const gap = side > 0 && !low ? 0.87 : 1.55, edge = mid + side * gap * one, left = side > 0 ? edge : end, right = side > 0 ? end : edge, wide = Math.min(right - left, big); if (wide >= READS - 24 && (!best || wide > best.wide + 20)) best = { side, gap, left, right, top: high, bottom: H - bottom, wide }; }
+    return best ?? above;
+  }
+
   /** The middle of a body part right now. */
   middle(name) { const p = PARTS[name], o = BONES[p.bone] * 8, B = this.uniforms.uBones.value; return new Vector3(...p.at).applyQuaternion(new THREE.Quaternion(B[o + 4], B[o + 5], B[o + 6], B[o + 7])).add(new Vector3(B[o], B[o + 1], B[o + 2])); }
 
@@ -381,7 +396,10 @@ export class Stage {
     if (this.room) { this.top = damp(this.top ?? 0, this.room[0], dt ? 4 : 99, dt || 1); this.bottom = damp(this.bottom ?? 0, this.room[1], dt ? 4 : 99, dt || 1); }
     this.tall = this.w - (this.left ?? 0) < this.h * 1.05; const a = Math.max(0.3, (this.w - (this.left ?? 0)) / this.h), tan = Math.tan((26 * Math.PI) / 360), top = this.top ?? 0, bottom = this.bottom ?? 0, free = Math.max(0.4, (this.h - top - bottom) / this.h);
     const mixv = (p, q, k) => p + (q - p) * k, g = this.squad * this.squad * (3 - 2 * this.squad), n = this.home * this.home * (3 - 2 * this.home), high = mixv(mixv(6.15, 4.05, g), 6.82, n), wide = mixv(mixv(3.5, 4.3, g), 3.2, n), mid = mixv(mixv(2.84, 1.66, g), 3.23, n);
-    const lift = this.tall ? this.board.k * this.board.k * (3 - 2 * this.board.k) : 0, whole = { x: 0.02 * (1 - n), y: mid + 0.6 * lift, z: 0, d: Math.max((high + 1.22 * lift) / free / (2 * tan), wide / a / (2 * tan)), side: mixv(-0.5 - 0.1 * g, -2.6, n), up: mixv(0.05 + 0.75 * g, 1.0, n) }; if (this.onStairs > 0) { const j = this.onStairs * this.onStairs * (3 - 2 * this.onStairs), w = this.walker, far = Math.max(6.75 / free / (2 * tan), 3.7 / a / (2 * tan)); whole.x = mixv(whole.x, 0.22, j); whole.y = mixv(whole.y, w.y + 2.7, j); whole.d = mixv(whole.d, far, j); whole.side = mixv(whole.side, -0.3 * far, j); whole.up = mixv(whole.up, 0.085 * far, j); }
+    const whole = { x: 0.02 * (1 - n), y: mid, z: 0, d: Math.max(high / free / (2 * tan), wide / a / (2 * tan)), side: mixv(-0.5 - 0.1 * g, -2.6, n), up: mixv(0.05 + 0.75 * g, 1.0, n) };
+    // with the board over its head the robot takes the height that is left: its feet stay where they were, and it gets smaller
+    this.usual = whole.d; const lift = this.board.k * this.board.k * (3 - 2 * this.board.k); if (lift > 0) { const S = this.signRoom(); if (!S.side) { const room = this.h - Math.max(S.top, top) - bottom, tallest = Math.max(60, room - S.wide * (SHARE + POINT) - 14) / 6.3, d = Math.max(whole.d, this.h / (2 * tan * tallest)), y = d > whole.d ? -0.25 + ((this.h - top - bottom) / 2) * ((2 * tan * d) / this.h) : whole.y; whole.d = mixv(whole.d, d, lift); whole.y = mixv(whole.y, y, lift); } }
+    if (this.onStairs > 0) { const j = this.onStairs * this.onStairs * (3 - 2 * this.onStairs), w = this.walker, far = Math.max(6.75 / free / (2 * tan), 3.7 / a / (2 * tan)); whole.x = mixv(whole.x, 0.22, j); whole.y = mixv(whole.y, w.y + 2.7, j); whole.d = mixv(whole.d, far, j); whole.side = mixv(whole.side, -0.3 * far, j); whole.up = mixv(whole.up, 0.085 * far, j); }
     const near = (v, r, side = -0.05, up = 0.02) => { const d = r / (tan * Math.min(a, free)); return { x: v.x, y: v.y, z: v.z, d, side: side * d, up: up * d }; };
     if (this.melt.u > 0) { const j = smooth(0.05, 0.95, this.melt.u), near = 4.1 / free / (2 * tan), across = 3.95 / a / (2 * tan); whole.x = mixv(whole.x, 0, j); whole.y = mixv(whole.y, 1.72, j); whole.d = mixv(whole.d, Math.max(near, across), j); whole.side = mixv(whole.side, 0, j); whole.up = mixv(whole.up, 0.5, j); }
     let to = whole, pace = 3.2; const t = this.time;
@@ -407,7 +425,7 @@ export class Stage {
   /** Becomes robot, jobs, crew or house, from whatever it is now. */
   become(shape) { if (this.goal === shape) return; if (shape === "crew" || shape === "house") this.finish(); this.hush(); this.climbs = shape === "jobs" && !this.calm && !this.script; this.goal = shape; this.zoom = null; this.touched = true; this.idle = 0; if (shape === "jobs") this.job = this.linger = 0; if (shape !== "robot") { this.tells(null); this.openGoal = 0; this.act.until = 0; this.yawGoal = 0; this.yawSpeed = 0; } if (shape === "crew" && this.shift.goal !== "crew") this.house.view = -1; if (shape === "house") { this.house.view = -1; this.house.leaving = false; } this.onShape?.(shape); }
   /** Holds up a board with a few words on it, for a while or until someone touches something. */
-  speak(text, sec = 9) { this.board.say(text); this.board.goal = 1; this.boardUntil = this.time + sec; this.feel("joyful", 2.4); if (this.goal === "robot" && !this.calm) this.gesture({ L: "wave" }, 2.6, { from: this.time }); }
+  speak(text, sec = 9) { this.board.say(text); this.board.goal = 1; this.boardUntil = this.time + sec; this.feel("joyful", 2.4); if (this.goal === "robot" && !this.calm) this.gesture(this.signRoom().side < 0 ? { R: "wave" } : { L: "wave" }, 2.6, { from: this.time }); }
   hush() { this.board.goal = 0; this.boardUntil = 0; }
   /** Someone touched something, so it stops climbing by itself until they come back to Jobs. */
   hold() { this.climbs = false; this.hush(); }
@@ -524,7 +542,7 @@ export class Stage {
     this.yawIdle = (this.yawIdle ?? 0) + dt; if (!this.turning) this.yawGoal += this.yawSpeed * dt * 14; this.yawSpeed *= Math.exp(-3.2 * dt); if (this.yawIdle > (this.zoom ? 9 : 4) && !this.turning) { const near = Math.round(this.yawGoal / (Math.PI * 2)) * Math.PI * 2; this.yawGoal = damp(this.yawGoal, near, 1.6, dt); } this.yaw = damp(this.yaw, this.yawGoal, 12, dt); if (Math.abs(this.yaw) > Math.PI) { const c = Math.sign(this.yaw) * Math.PI * 2; this.yaw -= c; this.yawGoal -= c; }
     L.idle += dt; let gx = L.gx, gy = L.gy; if (L.idle > 3.5) { const g = Math.floor(t / 2.3), r = random(g + 11); gx = r() < 0.4 ? 0 : (r() - 0.5) * 1.3; gy = r() < 0.5 ? 0 : (r() - 0.5) * 0.7; }
     if (this.open > 0.15 && L.idle > 1.6 && this.zoom !== "face") { gx = 0.05; gy = -0.9; }
-    if (this.board.goal && this.time > this.boardUntil) this.hush(); this.sparks.step(dt); this.curtain.step(dt); this.board.step(dt, this.tall);
+    if (this.board.goal && this.time > this.boardUntil) this.hush(); this.sparks.step(dt); this.curtain.step(dt);
     // left alone, it finds something to do, and after a while it gets sleepy
     this.idle = (this.idle ?? 0) + dt; if (this.idle < 0.1) this.nextIdea = 0; if (this.awakeAt !== null && !this.still && !this.script && home && !this.open && !this.board.goal && !this.told && !this.move && this.idle > 5 + this.nextIdea * 5) { const i = this.nextIdea++; if (i % 3 === 0) { this.gesture({ R: "look" }, 3.4); this.feel("curious", 3.2); } else if (i % 3 === 1) { this.gesture({ R: "think" }, 3.4); this.feel("thinking", 3.4); } else this.feel("sleepy", 6); if (i > 2) this.rest(); }
     const M = t < this.mood.until ? this.mood.name : "calm", F = { ...FACE, ...FACES[M] }; if (F.look && L.idle > 0.8) [gx, gy] = F.look; if (this.act.R === "look" && t < this.act.until) [gx, gy] = [0.45, -0.5]; if (this.act.L === "look" && t < this.act.until) [gx, gy] = [-0.45, -0.5]; if (this.act.target[1] && t < this.act.until) { gx = clamp(this.act.target[0] / 2, -1, 1); gy = -0.7; }
@@ -552,7 +570,7 @@ export class Stage {
     const W = U.uFace.value, live = this.open * 0; W[0].set(N[0], N[1] * Math.max(0.05, (1 - shut) * openL), N[2], N[3]); W[1].set(N[4], N[5] * Math.max(0.05, (1 - shut) * openR), N[6], N[7]); W[2].set(N[8], N[9], N[10], N[11]); W[3].set(N[12], N[13], clamp(this.eyeX, -1, 1), clamp(this.eyeY, -1, 0.9)); W[4].set(N[18] * clamp((since + 0.12) / 0.3) * clamp(this.panel * 2 - 1) + live, this.panel >= 1 ? 2 : this.panel, N[19], N[20]); this.face.visible = this.wake > 0.93 && this.panel > 0;
     U.uTime.value = t; U.uWake.value = this.wake; U.uGlow.value = this.wake < 0.02 ? 0.55 + 0.35 * Math.sin(t * 1.6) : 1 + 0.6 * Math.sin(Math.PI * clamp(this.wake)) + 0.3 * this.wonder + 0.35 * this.open + (this.goal === "robot" && this.awakeAt !== null ? 1.1 * smooth(14, 20, this.idle) : 0);
     U.uDetail.value = damp(U.uDetail.value, this.detailOn ? 1 : 0, 9, dt); this.insides.visible = (this.open > 0.004 || (this.shift.goal === "jobs" && this.worn < 3)) && this.detailOn && this.wake === 1; U.uCable.value.set(this.detailOn ? clamp((this.wake - 0.95) * 20) * this.wires : 0, this.insides.visible ? 1 : 0); U.uStairs.value.set(this.walker.x, this.rise); for (const m of this.stairs) m.visible = this.rise > 0; PLAQUES.forEach((p, i) => { const up = riseAt(p[0], this.rise); U.uLabels.value[1 + i].set(p[0] - this.walker.x, p[1], p[2] + 0.056 * this.uniforms.uStep.value.z * (this.uniforms.uStep.value.x === STEPS[i + 1].from ? 1 : 0), up > 0.97 ? 1 : 0); }); this.cables.visible = U.uCable.value.x > 0;
-    if (this.whole) { this.stepCrew(dt); this.stepHouse(dt); this.stepScreen(dt); } else { this.body.visible = this.caster.visible = true; this.mirror.visible = this.mirrorOn; } this.face.visible &&= this.body.visible; if (this.shift.dirty) { for (const a of this.fly) a.needsUpdate = true; this.shift.dirty = false; } this.frameCamera(dt);
+    if (this.whole) { this.stepCrew(dt); this.stepHouse(dt); this.stepScreen(dt); } else { this.body.visible = this.caster.visible = true; this.mirror.visible = this.mirrorOn; } this.face.visible &&= this.body.visible; if (this.shift.dirty) { for (const a of this.fly) a.needsUpdate = true; this.shift.dirty = false; } this.frameCamera(dt); this.board.step(dt);
   }
 
   /** Stands with every block in its place, its feet on the floor and its arms at rest? Only then can it come apart. */

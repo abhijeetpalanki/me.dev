@@ -154,6 +154,7 @@ function Words({ director }: { director: Director }) {
   // whenever a card or the hint takes more or less room, the 3D takes the rest
   useEffect(() => {
     if (!ui.current) return nothing()();
+    director.fit();
     const seen = new ResizeObserver(() => director.fit());
     ui.current.querySelectorAll(".card, .hint-row").forEach((el) => seen.observe(el));
     return () => seen.disconnect();
