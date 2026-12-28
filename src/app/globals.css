@@ -1861,32 +1861,32 @@ body:has(.lost) .controls {
     overflow-y: auto;
   }
 }
-/* too small for a picture and its words together, like the little screen on the front of a folded phone: the words of the simple view stand there. A bigger window brings the picture back */
+/* too small for a picture and its words together, like the little screen on the front of a folded phone: the words of the simple view stand there. A bigger window brings the picture back. Not while someone writes a note: then it's only the keyboard that takes the room */
 @media (max-height: 449px) and (max-width: 559px), (max-height: 259px) {
-  [data-view="live"],
-  [data-view="live"] body {
+  [data-view="live"]:not([data-typing]),
+  [data-view="live"]:not([data-typing]) body {
     height: auto;
     overflow: visible;
   }
-  [data-view="live"] body {
+  [data-view="live"]:not([data-typing]) body {
     background: var(--deep);
     -webkit-user-select: auto;
     user-select: auto;
   }
-  [data-view="live"] .words {
+  [data-view="live"]:not([data-typing]) .words {
     display: block;
   }
-  [data-view="live"] .live,
-  [data-view="live"] .loading,
-  [data-view="live"] .controls {
+  [data-view="live"]:not([data-typing]) .live,
+  [data-view="live"]:not([data-typing]) .loading,
+  [data-view="live"]:not([data-typing]) .controls {
     display: none;
   }
-  [data-view="live"] .head {
+  [data-view="live"]:not([data-typing]) .head {
     position: static;
     padding-bottom: 0;
     background: none;
   }
-  [data-view="live"] .who {
+  [data-view="live"]:not([data-typing]) .who {
     visibility: visible !important;
   }
 }

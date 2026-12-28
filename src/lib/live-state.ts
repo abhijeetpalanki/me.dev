@@ -56,7 +56,7 @@ export const foldOf = (): Fold => {
   const [a, b] = segments;
   return b.left >= a.right - 1 ? { across: false, from: a.right, to: b.left } : { across: true, from: a.bottom, to: b.top };
 };
-/** Too small for a picture and its words. The page then shows the words of the simple view, until the window grows. */
-export const isTiny = (width: number, height: number): boolean => (height < 450 && width < 560) || height < 260;
+/** Too small for a picture and its words. The page then shows the words of the simple view, until the window grows. Not under someone who writes a note: some browsers make the window smaller for the keyboard. */
+export const isTiny = (width: number, height: number): boolean => ((height < 450 && width < 560) || height < 260) && !("typing" in document.documentElement.dataset);
 /** On its side a small phone has the buttons at the top right over the robot's head, so it starts under them. */
 export const lowTop = (width: number): number => (width < 760 ? 40 : 10);

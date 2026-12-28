@@ -1,5 +1,5 @@
 import { SHEET, type Contact } from "@/world/contact.js";
-import { lowTop } from "./live-state";
+import { isTiny, lowTop } from "./live-state";
 import type { Stage } from "@/world/scene.js";
 import { TYPE } from "@/world/type.js";
 import type { Director, Pointer } from "./director";
@@ -40,9 +40,25 @@ export class NoteGuide {
     };
   }
   attach(form: HTMLFormElement | null): void {
+    this.form?.removeEventListener("focusin", this.typing);
+    this.form?.removeEventListener("focusout", this.typing);
     this.form = form;
     this.last = "";
+    form?.addEventListener("focusin", this.typing);
+    form?.addEventListener("focusout", this.typing);
+    this.typing();
   }
+  /** While the cursor is in the form, a window that gets small is only making room for the keyboard. */
+  private readonly typing = (): void => {
+    requestAnimationFrame(() => {
+      const root = document.documentElement;
+      const was = "typing" in root.dataset;
+      const now = !!this.form?.contains(document.activeElement);
+      if (was === now) return;
+      root.toggleAttribute("data-typing", now);
+      if (isTiny(innerWidth, innerHeight) || was) dispatchEvent(new Event("resize"));
+    });
+  };
 
   get mode(): "compact" | "write" | "thanks" {
     const c = this.contact;
