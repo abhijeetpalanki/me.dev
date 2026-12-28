@@ -1,4 +1,5 @@
 import { SHEET, type Contact } from "@/world/contact.js";
+import { lowTop } from "./live-state";
 import type { Stage } from "@/world/scene.js";
 import { TYPE } from "@/world/type.js";
 import type { Director, Pointer } from "./director";
@@ -116,15 +117,24 @@ export class NoteGuide {
   }
 
   fit(): void {
-    const { w, h, frame, menuTop } = this.director.room;
+    const { w, h, frame, fold, menuTop } = this.director.room;
+    const side = !!fold && !fold.across;
     const c = this.contact;
+    const beside = frame === "low" || side; // the form stands next to the robot, not on its paper
     if (c) {
-      c.short = frame === "low";
-      c.foot = h - menuTop + 10;
+      const turned = c.short !== beside;
+      // a phone that opens or folds under someone who writes: the paper stays close, with the words on it
+      const field = this.shown && this.director.state.note.mode === "write" ? this.form?.querySelector("textarea") : null;
+      if (field && (field.value || document.activeElement === field)) c.writing = true;
+      c.short = beside;
+      c.foot = Math.max(h - menuTop + 10, fold?.across && fold.from > 400 ? h - fold.from : 0); // a smaller half has no room for the paper and its buttons
+      if (turned) c.blank();
     }
-    this.stage.setRoom(20, frame === "low" ? h - menuTop : h - menuTop + 16, frame === "low" ? Math.min(w * 0.5, 430) : 0);
+    this.stage.setRoom(frame === "low" ? Math.max(20, lowTop(w)) : 20, frame === "low" ? h - menuTop : h - menuTop + 16, side ? fold.to : beside ? Math.min(w * 0.5, 430) : 0);
     this.last = "";
-    if (this.shown && this.director.state.note.mode !== this.mode) this.lay(true);
+    // a phone that turns or unfolds with the paper up: the same paper, laid out for the new window
+    const { note } = this.director.state;
+    if (this.shown && (note.mode !== this.mode || note.card !== !!c?.short || note.small !== (!!c?.small && !c?.short))) this.lay(true);
   }
 
   /** Is the robot out of sight, or still in pieces? Then it can come back in its jacket. */
@@ -151,7 +161,13 @@ export class NoteGuide {
   /** Keeps the form exactly on the sheet. */
   private place(): void {
     const { form, contact } = this;
-    if (!this.shown || !form || !contact?.ready || contact.short) return;
+    if (!this.shown || !form || !contact?.ready) return;
+    if (contact.short) {
+      // next to the robot the styles say where it stands
+      if (form.style.transform) form.removeAttribute("style");
+      this.last = "";
+      return;
+    }
     const r = contact.rect();
     const now = [r.x, r.y, r.w, r.h].map((v) => v.toFixed(1)).join();
     if (now === this.last) return;

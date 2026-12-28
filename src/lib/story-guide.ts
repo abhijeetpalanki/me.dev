@@ -106,15 +106,22 @@ export class StoryGuide {
   fit(): void {
     const about = this.about;
     if (!about) return;
-    const { w, h, frame, menuTop, wordsBottom } = this.director.room;
-    const foot = h - menuTop + (frame === "tall" ? 34 : 8);
-    if (frame === "tall" && w / h <= 1.05) {
+    const { w, h, frame, fold, menuTop, wordsBottom, wordsLeft } = this.director.room;
+    const side = fold && !fold.across; // half open like a book: the robot on one half, the words and the gold on the other
+    const below = fold?.across ? fold.to : 0; // half open like a small laptop: the words end over the line
+    const tall = frame !== "low" && !side && w / h <= 1.05;
+    const foot = h - menuTop + (tall ? 34 : 8);
+    if (tall) {
       about.zone = null;
-      about.free = [(wordsBottom + 8) / h, foot / h];
-    } else {
-      about.free = [0, 0];
-      about.zone = frame === "low" ? [w * 0.6, h * 0.05, w * 0.99, h - foot - 4] : [w * 0.42, Math.min(wordsBottom + 12, h * 0.6), w * 0.985, h - foot - 40];
+      about.reach = 0;
+      about.free = [(Math.max(wordsBottom, below) + 8) / h, foot / h];
+      return;
     }
+    about.free = [0, 0];
+    // long words reach down to where the robot points: it then sits a little smaller, so its hand stays beside them
+    about.reach = frame !== "low" && (side || wordsBottom > h * 0.42) ? (side ? fold.from : wordsLeft - 8) : 0;
+    if (frame === "low") about.zone = [w * (side ? 0.8 : 0.6), h * 0.05, w * 0.99, h - foot - 4];
+    else about.zone = [side ? fold.to + 8 : w * 0.42, Math.max(Math.min(wordsBottom + 12, h * 0.6), below), w * 0.985, h - foot - 40];
   }
 
   step(seconds: number): void {

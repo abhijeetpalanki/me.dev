@@ -22,6 +22,8 @@ export class About {
   then: (() => void) | null;
   /** The parts of the height that words and buttons take, top and bottom. */
   free: [number, number];
+  /** Wide: the robot's hand stays left of this, in pixels. 0: nothing in its way. */
+  reach: number;
   /** The box the gold may use on a wide screen, in pixels. */
   zone: [number, number, number, number] | null;
   onPart: ((part: number) => void) | null;

@@ -8,7 +8,7 @@ import { TOLD, type Told } from "@/content/told";
 import type { Stop } from "@/world/dust.js";
 import type { BodyPart, Shape, Stage } from "@/world/scene.js";
 import { Input } from "./input";
-import { FIRST, frameOf, type Frame, type LiveState } from "./live-state";
+import { FIRST, foldOf, frameOf, isTiny, lowTop, type Fold, type Frame, type LiveState } from "./live-state";
 import { isPaused, onPaused } from "./motion";
 import { NoteGuide } from "./note-guide";
 import { StoryGuide } from "./story-guide";
@@ -25,10 +25,13 @@ export interface Room {
   w: number;
   h: number;
   frame: Frame;
+  /** The line of a half open folding screen: words, faces and buttons stay off it. */
+  fold: Fold;
   headBottom: number;
   dockTop: number;
   menuTop: number;
   wordsBottom: number;
+  wordsLeft: number;
   cardRight: number;
 }
 /** broken: 3D can't run here. slow: it takes too long. missing: a part of the code didn't arrive. lost: the device took the 3D away while it ran. */
@@ -262,6 +265,7 @@ export class Director {
   private draw(stage: Stage, now: number, ms: number): void {
     const seconds = Math.min(ms, 50) / 1000;
     if (this.pending && ++this.pending.frames > 1 && this.has(this.pending.id)) this.land();
+    if (isTiny(innerWidth, innerHeight)) return; // the words stand there instead
     if (this.held && now > this.livelyUntil && !this.pending && !stage.curtain.on) return; // paused: the picture stands still
     this.note?.step(seconds);
     stage.render();
@@ -334,24 +338,27 @@ export class Director {
       return r && r.height > 0 ? r : null;
     };
     const menuTop = at(".menu")?.top ?? h - 60;
-    const frame = frameOf(w, h);
+    const fold = foldOf();
+    const frame = frameOf(w, h, fold);
     const hintTop = at(".hint-row")?.top ?? menuTop - 30;
     return {
       w,
       h,
       frame,
+      fold,
       headBottom: at(".head")?.bottom ?? 0,
       menuTop,
-      dockTop: frame === "low" ? hintTop : Math.min(hintTop, at(frame === "tall" ? ".card" : ".card.line")?.top ?? h),
+      dockTop: frame === "low" ? hintTop : Math.min(hintTop, at(frame === "tall" ? ".card" : ".card.line")?.top ?? h, fold?.across ? fold.from - 10 : h),
       wordsBottom: this.room?.wordsBottom ?? h * 0.4,
+      wordsLeft: this.room?.wordsLeft ?? w * 0.42,
       // on its side a phone keeps its left part for the words, whatever they are
-      cardRight: frame === "low" ? w * 0.46 : (at(".card:not(.slim)")?.right ?? 0),
+      cardRight: Math.max(frame === "low" ? w * 0.46 : (at(".card:not(.slim)")?.right ?? 0), fold && !fold.across ? fold.to : 0),
     };
   }
   /** The words of the longest part of the story end here, so the robot never moves when a part changes. */
-  setWordsBottom(y: number): void {
-    if (Math.abs(this.room.wordsBottom - y) < 1) return;
-    this.room = { ...this.room, wordsBottom: y };
+  setWords(left: number, bottom: number): void {
+    if (Math.abs(this.room.wordsBottom - bottom) < 1 && Math.abs(this.room.wordsLeft - left) < 1) return;
+    this.room = { ...this.room, wordsBottom: bottom, wordsLeft: left };
     this.story?.fit();
   }
   /** The words or the window changed: the 3D takes the room that is left. */
@@ -360,19 +367,22 @@ export class Director {
     const stage = this.stage;
     if (!stage) return;
     const { w, h, frame, headBottom, dockTop, menuTop, cardRight } = this.room;
-    if (this.note?.here) this.note.fit();
-    else if (this.story?.here) this.story.fit();
-    else if (frame === "tall") stage.setRoom(headBottom - 6, h - dockTop + 4);
-    // the robot's sign hangs at the top of a room, so there it stays below the buttons
-    else if (frame === "low") stage.setRoom(this.state.section === "projects" ? 42 : 10, h - menuTop + 6, cardRight);
-    else stage.setRoom(24, h - dockTop + 6, cardRight);
-    this.fitSign(stage);
+    if (isTiny(w, h)) return;
     const pixels = Math.min(devicePixelRatio || 1, this.levels[stage.level]?.pixels ?? 2) * this.pixels;
     if (stage.w !== w || stage.h !== h || this.canvas.width !== Math.floor(w * pixels)) stage.resize(w, h, pixels);
+    if (this.note?.here) this.note.fit();
+    else if (this.story?.here) this.story.fit();
+    // the crew's top head fills the middle, where a small header ends right over it
+    else if (frame === "tall") stage.setRoom(headBottom - (this.state.section === "skills" && h <= 620 ? -16 : this.state.section === "projects" && h <= 620 ? -13 : 6), h - dockTop + 4);
+    // the robot's sign hangs at the top of a room, so there it stays below the buttons
+    else if (frame === "low") stage.setRoom(this.state.section === "projects" ? 42 : lowTop(w), h - menuTop + 6, cardRight);
+    else stage.setRoom(24, h - dockTop + 6, cardRight);
+    this.fitSign(stage);
   }
   /** The robot's board stays clear of the name, the links, the buttons and the list of parts, at any size of the window or the letters. */
   private fitSign(stage: Stage): void {
-    const { w, headBottom } = this.room;
+    const { w, headBottom, fold } = this.room;
+    const start = fold && !fold.across ? fold.to : 0; // never over the line of a half open screen
     const at = (selector: string) => {
       const r = document.querySelector(selector)?.getBoundingClientRect();
       return r && r.height > 0 ? r : null;
@@ -384,12 +394,12 @@ export class Director {
     const list = at(".near");
     const right = (list?.left ?? w) - 8;
     // between the name and the buttons there can be room up to the top of the window
-    const gap = { left: who.right + 12, right: Math.min(right, controls.left - 12) };
-    const over = gap.right - gap.left > Math.max(340, w * 0.4) ? { ...gap, top: 14 } : { left: 10, right, top: headBottom + 4 };
+    const gap = { left: Math.max(who.right, start) + 12, right: Math.min(right, controls.left - 12) };
+    const over = gap.right - gap.left > Math.max(340, w * 0.4) ? { ...gap, top: 14 } : { left: start + 10, right, top: headBottom + 4 };
     stage.setSign(over, {
       left: [
-        [who.right + 12, 10],
-        [14, who.bottom + 6],
+        [Math.max(who.right, start) + 12, 10],
+        [start + 14, who.bottom + 6],
       ],
       right: [
         [gap.right, 10],
@@ -535,6 +545,10 @@ export class Director {
       this.fit();
     };
     addEventListener("resize", resized);
+    // a screen that folds or opens a little may keep the size of its window
+    const bends = ["(horizontal-viewport-segments: 2)", "(vertical-viewport-segments: 2)"].map((q) => matchMedia(q));
+    const bent = () => dispatchEvent(new Event("resize"));
+    for (const q of bends) q.addEventListener("change", bent);
     const seen = new ResizeObserver(() => this.fit());
     for (const el of document.querySelectorAll(".head, .menu")) seen.observe(el);
     const away = onPaused(() => {
@@ -544,6 +558,7 @@ export class Director {
     });
     this.stops.push(
       () => removeEventListener("resize", resized),
+      () => bends.forEach((q) => q.removeEventListener("change", bent)),
       () => seen.disconnect(),
       away,
     );

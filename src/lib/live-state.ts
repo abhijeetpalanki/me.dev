@@ -38,6 +38,25 @@ export const FIRST: LiveState = {
   say: "",
 };
 
-/** How the window is used: a phone upright, a phone on its side, or a laptop. */
+/**
+ * How the window is used. wide: the picture stands next to its card, as on a laptop, a tablet on its side or an open folding phone.
+ * low: a phone on its side. tall: the card lies under the picture. The same rules stand in app/globals.css.
+ */
 export type Frame = "tall" | "low" | "wide";
-export const frameOf = (width: number, height: number): Frame => (height <= 480 && width > height ? "low" : width >= 900 && width > height ? "wide" : "tall");
+export const frameOf = (width: number, height: number, fold: Fold = null): Frame => {
+  if (height <= 480) return width >= 560 && width >= height ? "low" : "tall";
+  return fold?.across === false || (width >= 900 && width >= height) || (width >= 680 && width >= height * 1.2) ? "wide" : "tall";
+};
+/** The line of a folding screen that's half open. across: it runs from left to right, like on a phone that stands like a small laptop. from, to: where it is, in pixels. */
+export type Fold = { across: boolean; from: number; to: number } | null;
+/** Only some browsers tell, and only while the screen is half open. */
+export const foldOf = (): Fold => {
+  const segments = (window as { viewport?: { segments?: readonly DOMRect[] | null } }).viewport?.segments;
+  if (segments?.length !== 2) return null;
+  const [a, b] = segments;
+  return b.left >= a.right - 1 ? { across: false, from: a.right, to: b.left } : { across: true, from: a.bottom, to: b.top };
+};
+/** Too small for a picture and its words. The page then shows the words of the simple view, until the window grows. */
+export const isTiny = (width: number, height: number): boolean => (height < 450 && width < 560) || height < 260;
+/** On its side a small phone has the buttons at the top right over the robot's head, so it starts under them. */
+export const lowTop = (width: number): number => (width < 760 ? 40 : 10);

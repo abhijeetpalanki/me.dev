@@ -14,6 +14,8 @@ export class Contact {
   writing: boolean;
   /** The form lies next to the robot, not on the sheet. */
   short: boolean;
+  /** Clears the sheet, or writes its two words on it when the form stands beside it. */
+  blank(): void;
   /** The height the menu takes, in pixels. */
   foot: number;
   then: (() => void) | null;

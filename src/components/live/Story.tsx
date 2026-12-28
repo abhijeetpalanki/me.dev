@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { STORY } from "@/content/story";
 import type { Director } from "@/lib/director";
-import type { LiveState } from "@/lib/live-state";
+import { foldOf, type LiveState } from "@/lib/live-state";
 
 /** The names on the map, in the order of the way across it. Atlanta comes last. */
 const STOPS = ["Bridgeport", "Bentonville", "Little Rock", "Albany", "Atlanta"] as const;
@@ -19,13 +19,14 @@ export function Story({ director, story }: { director: Director; story: LiveStat
     if (!box) return;
     const tell = () => {
       // in a very low window, or with very large letters, the words don't fit over the menu. Then they scroll in the room there is
-      const { top, right } = box.getBoundingClientRect();
+      const { top, left, right } = box.getBoundingClientRect();
       const menu = document.querySelector(".menu ul")?.getBoundingClientRect();
-      const end = menu && menu.height > 0 && menu.left < right ? menu.top - 4 : innerHeight - 6;
+      const fold = foldOf();
+      const end = Math.min(menu && menu.height > 0 && menu.left < right ? menu.top - 4 : innerHeight - 6, fold?.across ? fold.from - 4 : innerHeight);
       const needs = Math.max(...[...box.children].map((part) => part.getBoundingClientRect().height));
       const room = Math.max(end - top, 60);
       setRoom(needs > room ? Math.round(room) : null);
-      director.setWordsBottom(top + Math.min(needs, room));
+      director.setWords(left, top + Math.min(needs, room));
     };
     tell();
     const seen = new ResizeObserver(tell);
