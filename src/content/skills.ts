@@ -42,9 +42,10 @@ export const CREW: readonly CrewMember[] = [
     also: ["GitHub Copilot", "Pinecone", "embeddings"] },
   { name: "Test", kind: "Testing", trait: "Doubts everything. It checks all six sides", big: [
     { name: "Playwright", at: ["2024"], text: "Regression time cut by 40% at Sam's Club." },
-    { name: "Jest", at: ["2020", "2024", "2026"], text: "Changed code ships only with full test coverage." },
+    { name: "Jest", at: ["2018", "2020", "2024", "2026"], since: "2018", text: `Changed code at ${TSC} ships only with full test coverage.` },
+    { name: "React Testing Library", at: ["2018", "2020", "2024", "2026"], since: "2018", text: "" },
     { name: "WCAG 2.2", at: ["2026"], text: "" }],
-    also: ["React Testing Library", "Cypress", "Detox", "SonarCloud", "Chromatic", "Mocha", "Enzyme", "Lighthouse", "Jasmine", "Karma"] },
+    also: ["Cypress", "Detox", "SonarCloud", "Chromatic", "Mocha", "Enzyme", "Lighthouse", "Jasmine", "Karma"] },
   { name: "Ship", kind: "Shipping", trait: "Impatient. It snaps on the gold frame", big: [
     { name: "Docker", at: ["2020"], text: "Deployment time cut by 30% at Tyler Technologies." },
     { name: "Kubernetes", at: ["2020"], text: "Deployment time cut by 30% at Tyler Technologies." },
