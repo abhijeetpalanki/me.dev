@@ -2,10 +2,10 @@
 
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { useLost, useSection } from "@/lib/section";
-import { miss3D, useView } from "@/lib/view";
+import { keepView, miss3D, useView } from "@/lib/view";
 
 const Nothing = () => null;
 /** The 3D is a separate download, asked for only when it is going to be shown. */
@@ -33,6 +33,7 @@ export function World({ grotesk }: { grotesk: string }) {
   const lost = useLost();
   const path = usePathname();
   const from = useRef(path);
+  useLayoutEffect(keepView, []);
   // the link that was pressed may be gone with its page. The keyboard then goes on from the top of the new one
   useEffect(() => {
     if (from.current === path) return;
