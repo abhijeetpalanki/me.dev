@@ -68,6 +68,12 @@ const IN_ROOM = ["Tap a number, a sign, then a number", "Drag to turn the dish, 
 
 /** A load that takes longer than this ends in the simple view, in milliseconds. */
 const PATIENCE = 25_000;
+/** A device that needs longer than this for the small test picture, in milliseconds, draws without a graphics chip, or with a very weak one. */
+const SLOW = 2.5;
+/** From the full picture down: the level of the 3D, and how sharp it is. The last two are only for devices that measured slow. */
+const STEPS = [[0, 1], [0, 0.78], [1, 1], [1, 0.78], [2, 1], [2, 0.7], [2, 0.5]] as const;
+/** On a slow device nothing is built in this time after the page is there, in milliseconds, so it can be read and used at once. */
+const ARRIVE = 1_800;
 /** How long the picture keeps moving after a touch while everything is paused, in milliseconds. */
 const LIVELY = 5_000;
 
@@ -104,11 +110,21 @@ export class Director {
   private warm = false;
   private sound: Promise<typeof import("@/world/sound.js")> | null = null;
   private levels: readonly { pixels: number }[] = [];
-  private pixels = 1;
+  /** Where this device is in STEPS. */
+  private step = 0;
+  /** It measured slow, so it gets a lighter picture, and none at all while nothing moves. */
+  private slow = false;
+  /** Ends the wait of a slow device. */
+  private hurry: (() => void) | null = null;
+  /** Someone touched the logo before the robot was built. */
+  private early = false;
+  /** The 3D has taken over from the drawn logo. */
+  private shown = false;
   private readonly times: number[] = [];
   private skip = 30;
   private slower = 0;
   private steady = false;
+  private raised = false;
 
   constructor(private readonly options: Options) {
     this.calm = options.calm;
@@ -170,11 +186,22 @@ export class Director {
         canvas: this.canvas,
         calm: this.calm,
         lazy: true,
-        level: weak ? 2 : 0,
+        level: 0,
         makeCanvas: (width, height) => Object.assign(document.createElement("canvas"), { width, height }),
         tell: (say) => this.set({ say }),
       });
       this.making = stage;
+      const from = performance.now();
+      const effort = await stage.effort(breathe);
+      if (!this.alive) return;
+      this.slow = effort > SLOW;
+      this.step = effort > 2 * SLOW ? 6 : this.slow ? 5 : weak ? 4 : 0;
+      stage.level = STEPS[this.step][0];
+      if (this.slow) {
+        // the visitor and the words come first. The time counts, so the robot still wakes when it should
+        await this.arrive();
+        if (!this.alive) return;
+      }
       // the logo and the robot come first. The rest is made later, between frames
       while (!stage.build(5, "up")) {
         await breathe();
@@ -187,10 +214,23 @@ export class Director {
       this.listen(stage);
       this.fit();
       stage.step(1 / 60);
-      stage.render();
-      this.options.onReady();
+      const home = this.state.section === "home";
+      // the first picture waits for its shaders, and the page goes on meanwhile
+      const shaders = stage.compile().catch(() => undefined);
+      // on a slow device the drawn logo that is there already stays until something moves
+      this.shown = !(this.slow && home);
+      if (this.shown) {
+        await Promise.race([shaders, new Promise((r) => setTimeout(r, 4000))]);
+        if (!this.alive) return;
+        stage.render();
+        this.options.onReady();
+      }
       this.refresh();
-      if (this.state.section !== "home") this.jump(this.state.section, null);
+      if (!home) this.jump(this.state.section, null);
+      else if (this.slow) {
+        if (this.early) stage.start();
+        else stage.waitAt = Math.min((performance.now() - from) / 1000, 4);
+      }
       this.frameId = requestAnimationFrame((now) => {
         this.lastFrame = now;
         this.frame(now);
@@ -200,6 +240,27 @@ export class Director {
       console.error(error);
       this.fail("broken");
     }
+  }
+  /** Until the page has been there for a moment, or someone does something. */
+  private arrive(): Promise<void> {
+    const signs = ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"] as const;
+    return new Promise((done) => {
+      const go = (e?: Event) => {
+        if (e?.target === this.canvas && (e.type === "pointerdown" || e.type === "keydown")) this.early = true;
+        for (const sign of signs) removeEventListener(sign, go);
+        removeEventListener("load", soon);
+        clearTimeout(timer);
+        this.hurry = null;
+        done();
+      };
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const soon = () => (timer = setTimeout(() => go(), ARRIVE));
+      for (const sign of signs) addEventListener(sign, go, { passive: true });
+      if (document.readyState === "complete") soon();
+      else addEventListener("load", soon);
+      this.hurry = () => go();
+      this.stops.push(() => go());
+    });
   }
   private fail(why: Trouble): void {
     if (!this.alive) return;
@@ -236,7 +297,7 @@ export class Director {
     while (this.alive && !stage.readyMoves()) await quiet();
     if (!this.alive) return;
     await quiet();
-    if (this.alive) await stage.renderer.compileAsync(stage.world, stage.camera).catch(() => undefined);
+    if (this.alive) await stage.compile().catch(() => undefined);
     this.warm = true;
   }
   /** Everything a section needs is made. */
@@ -266,6 +327,13 @@ export class Director {
     const seconds = Math.min(ms, 50) / 1000;
     if (this.pending && ++this.pending.frames > 1 && this.has(this.pending.id)) this.land();
     if (isTiny(innerWidth, innerHeight)) return; // the words stand there instead
+    // on a slow device the drawn logo waits in place of the 3D. It wakes on time, and at once when someone does something
+    if (!this.shown) {
+      if (!this.held && stage.waiting && !this.pending && !stage.curtain.on && now > this.livelyUntil && !stage.waits(ms / 1000)) return;
+      this.shown = true;
+      stage.render();
+      this.options.onReady();
+    }
     if (this.held && now > this.livelyUntil && !this.pending && !stage.curtain.on) return; // paused: the picture stands still
     this.note?.step(seconds);
     stage.render();
@@ -282,9 +350,9 @@ export class Director {
     stage.speak(this.words("Meet Abhijeet Palanki,\nfrontend tech lead.\nStart with Jobs, or tap me."), 10);
     this.set({ say: "The robot waves and holds up a board: Meet Abhijeet Palanki, frontend tech lead. Start with Jobs." });
   }
-  /** Steps the quality down on a slow device, and only when that helps. */
+  /** Steps the quality down on a slow device, and only when that helps. Back up when it keeps up again. */
   private measureSpeed(stage: Stage, ms: number): void {
-    if (ms >= 400) return;
+    if (ms >= 1500) return;
     if (this.skip > 0) {
       this.skip--;
       return;
@@ -295,26 +363,36 @@ export class Director {
       const near = this.times.slice(-60);
       stage.tellSpeed((1000 * near.length) / near.reduce((a, b) => a + b, 0));
     }
-    if (this.steady || !this.warm || this.times.length < 90) return;
-    const typical = [...this.times].sort((a, b) => a - b)[this.times.length >> 1];
+    const count = this.times.length;
+    // a picture that takes this long needs no long look
+    const crawls = count >= 8 && count < 90 && this.times.every((t) => t > 90);
+    if (this.steady || !((this.warm && count >= 90) || crawls)) return;
+    const typical = [...this.times].sort((a, b) => a - b)[count >> 1];
     if (typical < 21) {
-      if (this.times.length >= 300) this.steady = true;
+      if (count < 300) return;
+      // it keeps up. Where that means no rebuilding, it gets one step of its sharpness back
+      const higher = STEPS[this.step - 1];
+      if (typical < 17.6 && higher?.[0] === stage.level && !this.raised) this.take(stage, this.step - 1);
+      else this.steady = true;
       return;
     }
-    if (this.slower && typical > this.slower * 0.92) {
+    if (this.slower && typical > this.slower * 0.92 && !crawls) {
       this.steady = true; // a lower quality no longer helps: the screen itself is slow
       return;
     }
     if (!stage.settled || stage.change || stage.melt.on || stage.curtain.on) return; // not while pieces are on their way
     this.slower = typical;
-    if (this.pixels > 0.8 && devicePixelRatio > 1.2) this.pixels *= 0.78;
-    else if (stage.level < 2) {
-      stage.setLevel(stage.level + 1);
-      this.pixels = 1;
-    } else {
-      this.steady = true;
-      return;
-    }
+    if (this.step > 0 && this.step < STEPS.length - 1 && this.slow) this.raised = true;
+    let next = this.step + 1;
+    if (crawls) next = STEPS.length - 1;
+    else if (STEPS[next]?.[1] !== 1 && devicePixelRatio <= 1.2 && !this.slow) next++;
+    if (next >= STEPS.length || (next > 5 && !crawls && !this.slow)) this.steady = true;
+    else this.take(stage, next);
+  }
+  private take(stage: Stage, step: number): void {
+    this.step = step;
+    if (step >= 5) this.slow = true;
+    if (stage.level !== STEPS[step][0]) stage.setLevel(STEPS[step][0]);
     this.fit();
     this.times.length = 0;
     this.skip = 20;
@@ -368,7 +446,7 @@ export class Director {
     if (!stage) return;
     const { w, h, frame, headBottom, dockTop, menuTop, cardRight } = this.room;
     if (isTiny(w, h)) return;
-    const pixels = Math.min(devicePixelRatio || 1, this.levels[stage.level]?.pixels ?? 2) * this.pixels;
+    const pixels = Math.min(devicePixelRatio || 1, this.levels[stage.level]?.pixels ?? 2) * STEPS[this.step][1];
     if (stage.w !== w || stage.h !== h || this.canvas.width !== Math.floor(w * pixels)) stage.resize(w, h, pixels);
     if (this.note?.here) this.note.fit();
     else if (this.story?.here) this.story.fit();
@@ -438,6 +516,7 @@ export class Director {
     this.pending = { id, at: at ?? { x: w / 2, y: h }, frames: 0 };
     this.show(id);
     this.stir();
+    this.hurry?.();
     // someone waits for it, so what is missing is made now
     const stage = this.stage;
     if (stage && !stage.whole && (id === "skills" || id === "projects")) requestAnimationFrame(() => setTimeout(() => this.alive && stage.finish() && this.listenHouse(stage)));

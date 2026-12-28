@@ -61,7 +61,7 @@ const flip = (b, bone) => { const [xx, yy, xy, tx, sh, cy, ty, cx] = b.bend; ret
 const FLAT = [0, 0, 0, 0, 0, 0, 0, 0];
 
 /** wear adds armor on top, made with the same tools. */
-export function buildRobot(detail = 1, wear = null) {
+export function* robotPieces(detail = 1, wear = null) {
   const rnd = random(5), out = [];
   const add = (bone, p, q, s, color, extra = {}) => { const b = { bone: BONES[bone], p: [p.x, p.y, p.z], q: [q.x, q.y, q.z, q.w], s, color, bend: FLAT, cut: 0, ...extra }; out.push(b); return b; };
   const spin = (rx, ry, rz) => new Quaternion().setFromAxisAngle(V(0, 1, 0), ry).multiply(new Quaternion().setFromAxisAngle(V(1, 0, 0), rx)).multiply(new Quaternion().setFromAxisAngle(V(0, 0, 1), rz));
@@ -98,20 +98,24 @@ export function buildRobot(detail = 1, wear = null) {
   /** Builds the left side, then the same thing mirrored for the right. */
   const both = (make) => { const from = out.length; make("L", -1); const names = Object.keys(BONES), made = out.slice(from); for (const b of made) { const n = names[b.bone]; out.push(flip(b, n.endsWith("L") ? BONES[n.slice(0, -1) + "R"] : b.bone)); } };
 
+  yield;
   // ---- pelvis and waist
   const hips = tube(0.2, -0.09, [[0.21, 0.17, 0.17], [0.295, 0.21, 0.2], [0.285, 0.183, 0.183], [0.245, 0.15, 0.15]], 2.7); // the skirt ends above the hip balls, so a lifted leg has room
+  yield;
   both(() => { panels("pelvis", hips, [-0.07, -0.25], [0.14, 0.98], { max: [0.24, 0.24] }); panels("pelvis", hips, [-0.25, -0.5], [0.14, 0.98], { max: [0.24, 0.24] }); });
   plate("pelvis", hips, -0.07, 0.07, 0.14, 0.62, { color: COLOR.teal, lift: 0.012, cut: CUT.vents }); plate("pelvis", hips, -0.07, 0.07, 0.62, 0.98, { color: COLOR.green, cut: CUT.line });
   ring("pelvis", hips, 0, 0.13, 8, COLOR.brass, 0.05, 0.02);
   box("pelvis", 0, 0.32, 0, 0.09, 0.42, 0.09, COLOR.glow);
   [[0.25, "pelvis", 0.155], [0.335, "pelvis", 0.15], [0.42, "pelvis", 0.152], [0.0, "chest", 0.158]].forEach(([y, b, w], i) => ring(b, hoop(y, 0.062, w, w * 0.88), 0, 1, 6, i % 2 ? COLOR.brass : COLOR.dark, 0.05, 0));
 
+  yield;
   // ---- chest: narrow at the waist, broad at the shoulders, with two doors in front
   const chest = tube(1.02, 0.03, [[0.21, 0.17, 0.2], [0.51, 0.29, 0.33], [0.57, 0.37, 0.37], [0.55, 0.385, 0.35], [0.44, 0.31, 0.28], [0.31, 0.235, 0.22], [0.2, 0.17, 0.16]], 3.1);
   const at = (S, v, x) => { let a = 0, b = 0.25; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; S(m, v).x < x ? (a = m) : (b = m); } return (a + b) / 2; };
   // the door's edge runs straight down at x = 0.48, or at the side of the chest where the chest is narrower
-  const edge = (v) => Math.min(at(chest, v, Math.min(0.44, chest(0.25, v).x * 0.8)), 0.2), V0 = 0.17, V1 = 0.74;
+  const known = new Map(), edge = (v) => { let e = known.get(v); if (e === undefined) known.set(v, (e = Math.min(at(chest, v, Math.min(0.44, chest(0.25, v).x * 0.8)), 0.2))); return e; }, V0 = 0.17, V1 = 0.74;
   const front = (inset = 0) => (u, v) => { const p = chest(u * edge(v), v); return p.add(V(0, 0, -inset)); };
+  yield;
   both((k, s) => {
     const side = (u, v) => chest(-(edge(v) + (0.5 - edge(v)) * u), v), inDoor = (S) => (u, v) => S(-u, v).sub(V(-CHEST.hinge[0], 0, CHEST.hinge[2]));
     [[0, 0.22], [0.22, 0.52], [0.52, 1]].forEach(([a, b], i) => panels("chest", side, [a, b], [0.05, 0.92], { max: i === 1 ? [0.3, 0.3] : [0.26, 0.36], t: 0.06, lift: 0.02 }));
@@ -144,10 +148,12 @@ export function buildRobot(detail = 1, wear = null) {
   around("ringA", 14, 0.248, 0.104, 0.036, 0.06, () => COLOR.brass, 0); around("ringA", 7, 0.25, 0.04, 0.036, 0.085, () => COLOR.brass, 0);
   around("ringB", 16, 0.3, 0.108, 0.036, 0.07, (i) => (i % 4 ? COLOR.dark : COLOR.glow), 0);
 
+  yield;
   // ---- neck
   box("neck", 0, 0.08, 0, 0.07, 0.34, 0.07, COLOR.glow);
   [0.0, 0.075, 0.15].forEach((y, i) => ring("neck", hoop(y, 0.058, 0.142 - i * 0.008, 0.13), 0, 1, 6, i === 1 ? COLOR.brass : COLOR.dark, 0.05, 0));
 
+  yield;
   // ---- head: long plates run from the brow over the top to the neck, on one smooth helmet
   const centre = [0, 0.475, -0.04], E = 2.5, helm = (rise = () => 0) => (u, v) => {
     const f = 2 * Math.PI * u, th = (v - 0.5) * Math.PI, d = V(Math.sin(th), Math.cos(th) * Math.sin(f), Math.cos(th) * Math.cos(f)), k = (Math.abs(d.x) ** E + Math.abs(d.y) ** E + Math.abs(d.z) ** E) ** (-1 / E), g = 1 + rise(((u % 1) + 1) % 1);
@@ -160,6 +166,7 @@ export function buildRobot(detail = 1, wear = null) {
   const share = (a, b, parts) => { const sum = parts.reduce((x, y) => x + y, 0); let c = a; return [a, ...parts.map((p) => (c += ((b - a) * p) / sum))]; };
   const mid = vAt(-0.045), top0 = uAt(0.5, 0.735, 0, 0.25);
   { const S = helm(sweep(0.1)); strip(S, mid, 1 - mid, share(top0, 0.41, [1.1, 1, 1, 1, 1]), () => ({ color: COLOR.brass, lift: 0.02, gap: 0.006 })); strip(bare, mid, 1 - mid, share(0.41, 0.7, [1, 1, 1]), () => ({ color: COLOR.brass, gap: 0.006 })); }
+  yield;
   both((k, s) => {
     [[mid, vAt(-0.15), 0.13, [1.3, 1, 1.2]], [vAt(-0.15), vAt(-0.255), 0.085, [1, 1.4, 1]], [vAt(-0.255), vAt(-0.345), 0.0, [1.2, 1, 1.3]]].forEach(([b, a, h, parts], j) => {
       const v = (a + b) / 2, S = helm(sweep(h)), t0 = uAt(v, 0.735, 0, 0.25), l0 = uAt(v, 0.155, -0.25, 0) + 1;
@@ -181,6 +188,7 @@ export function buildRobot(detail = 1, wear = null) {
   });
   box("head", 0, 0.45, -0.02, 0.34, 0.42, 0.3, COLOR.glow); // the light behind the plates
 
+  yield;
   both((k, s) => {
     // ---- shoulder: a cap, a gold line and a skirt, on a ball that leans outward
     joint("arm" + k, 0.13);
@@ -226,6 +234,14 @@ export function buildRobot(detail = 1, wear = null) {
   if (wear) { const from = out.length; wear({ plate, tube, ball, both, out, box, ring, chest, COLOR, CUT, V, BONES }); if (!wear.whole) for (let i = from; i < out.length; i++) out[i].suit = true; }
   for (const b of out) if ([BONES.head, BONES.browL, BONES.browR].includes(b.bone)) { b.p = b.p.map((v) => v * HEAD); b.s = b.s.map((v) => v * HEAD); b.bend = b.bend.map((v, i) => (i === 3 || i === 6 ? v : v * HEAD)); }
   return out;
+}
+/** The same, all at once. */
+export function buildRobot(detail, wear) {
+  const work = robotPieces(detail, wear);
+  for (;;) {
+    const { done, value } = work.next();
+    if (done) return value;
+  }
 }
 
 /** Cables: from one bone to another, leaving and arriving along a direction. Inner ones show when the chest is open. */

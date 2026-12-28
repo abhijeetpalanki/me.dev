@@ -2,7 +2,7 @@
 import * as THREE from "three"; import { STORY } from "../content/story.ts";
 import { BOARD, setBoard, Dust, onBoard, STOPS } from "./dust.js";
 import { GESTURES } from "./pose.js";
-import { BONES, COLOR } from "./robot.js";
+import { BONES, COLOR, robotPieces } from "./robot.js";
 import { FACES, LOOK } from "./scene.js";
 import { Model } from "./model.js";
 import { PLACES } from "./shapes.js";
@@ -73,7 +73,7 @@ export class About {
   }
   /** Made a piece at a time, so the page keeps moving. */
   *building(calm, live) {
-    const s = this.s; this.build(); yield; this.dust = new Dust(s); if (live) this.dust.hide(); yield; this.dust.calm = calm; this.bridge = this.dust.bridge = new Bridge(s); this.bridge.calm = calm; yield; this.model = this.dust.model = new Model(s); yield; this.model.calm = calm; this.dust.frame = { rim: (i, out) => this.rimAt(i, out), ring: (i, out) => this.ringAt(i, out), mist: (i, out) => { const a = i * 2.399963, r = Math.sqrt((i + 0.5) / this.dust.n); const R = this.dust.rnd, j = i * 4; return onBoard(Math.cos(a) * r * 2.1 + (R[j] - 0.5) * 0.2, Math.sin(a) * r * 1.2 - 0.05 + (R[j + 1] - 0.5) * 0.2, 0.05 + R[j + 2] * 0.2, out); } };
+    const s = this.s; this.build(); yield; this.dust = new Dust(s); if (live) this.dust.hide(); yield; this.dust.calm = calm; this.bridge = this.dust.bridge = new Bridge(s); this.bridge.calm = calm; yield; const plain = yield* robotPieces(1); yield; this.model = this.dust.model = new Model(s, plain); yield; this.model.calm = calm; this.dust.frame = { rim: (i, out) => this.rimAt(i, out), ring: (i, out) => this.ringAt(i, out), mist: (i, out) => { const a = i * 2.399963, r = Math.sqrt((i + 0.5) / this.dust.n); const R = this.dust.rnd, j = i * 4; return onBoard(Math.cos(a) * r * 2.1 + (R[j] - 0.5) * 0.2, Math.sin(a) * r * 1.2 - 0.05 + (R[j + 1] - 0.5) * 0.2, 0.05 + R[j + 2] * 0.2, out); } };
     this.part = -1; this.line = -1; this.clock = 0; this.idle = 99; this.want = { x: 0, y: 0 }; this.free = [0.42, 0.06]; this.reach = 0; this.flash = 1; this.reactUntil = 0; this.extra = 0; this.handsNow = ["sKnee", "sPalm"]; this.stand = null; this.zone = null; this.free3 = { k: null, phase: "", t: 0 }; this.quick = null; this.tipAt = -9; this.tipWay = 1; this.age = 0; this.lookAt = "you"; this.target = "atlanta"; this.auto = true; this.fingerAt = null; this.stepLook(1); this.whole = true; if (live) { s.more.push(this.set.meshes, this.model.set.meshes, this.bridge.set.meshes); s.moreMats.push(this.set.mat, this.model.set.mat, this.bridge.set.mat); this.hide(); }
   }
   /** Works on it for a few milliseconds. True when it is ready to open. */

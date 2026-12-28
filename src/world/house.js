@@ -29,21 +29,26 @@ const R_DISH = V(0.33, 0.55, -0.06), R_BAR = (i) => -0.5 + i * 0.2, R_Z = 0.36, 
 const K0 = 0.42, NB = 48, DW = (i) => V((i % 10 - 4.5) * 0.262, 0.183 + (i < 10 ? 1 : 0) * 0.193, DP / 2 - 0.045);
 
 export class House extends Rooms {
-  constructor() {
-    super(); this.wording = (text) => text; this.nodes = 1 + NB; this.at0 = [V()]; for (let i = 0; i < NB; i++) this.at0.push(V()); const list = (this.list = []); this.labels = []; this.build(); const n = list.length;
+  /** tools: a kit that is made already. Then settle() is left to whoever made it. */
+  constructor(tools) {
+    super(); this.wording = (text) => text; this.nodes = 1 + NB; this.at0 = [V()]; for (let i = 0; i < NB; i++) this.at0.push(V()); const list = (this.list = []); this.labels = []; this.build(tools ?? kit()); const n = list.length;
     list.sort((a, b) => (b.plate ? 1 : 0) - (a.plate ? 1 : 0)); this.m = this.n = n; this.nPlates = list.filter((b) => b.plate).length; const f = (k) => new Float32Array(n * k); this.P = f(4); this.Q = f(4); this.S = f(4); this.A = f(4); this.E = f(4); this.size = f(3); this.home = f(3); this.turn = f(4); this.node = new Uint8Array(n); this.robot = new Uint8Array(n); this.show = f(1).fill(1); this.own = new Uint8Array(n);
     for (const b of list) if (b.node > 0 && b.node <= NB) { b.p = b.p.map((v) => v * K0); b.s = b.s.map((v) => v * K0); b.bend = b.bend.map((v, i) => (i === 3 || i === 6 ? v : v * K0)); } for (const l of this.labels) if (l.node > 0 && l.node <= NB) { l.p.multiplyScalar(K0); l.w *= K0; l.h *= K0; }
     list.forEach((b, i) => { b.i = i; this.size.set(b.s, i * 3); this.home.set(b.p, i * 3); this.turn.set(b.q, i * 4); this.node[i] = b.node; this.robot[i] = b.dim; this.own[i] = b.ink ? 0 : 1; if (b.ink) this.paint(i, b.ink); });
     this.N = new Float32Array(this.nodes * 10); this.at0.forEach((p, i) => this.N.set([p.x, p.y, p.z, 0, 0, 0, 1, 1, 1, 1], i * 10)); this.botAt = list.map((b, i) => i).filter((i) => list[i].node > 0 && list[i].node <= NB); this.dim = new Float32Array(DIMS).fill(1); this.head = { p: V(), q: new Quaternion(), face: { ...FACE }, look: [0, 0], k: 0.3, mid: V() }; this.lit = 0;
-    this.sum = new Sumday(() => {}); this.two = new Slide(); this.LA = f(4); this.LE = f(4); this.reset(); for (let i = 0; i < 90; i++) this.step(1 / 30, { live: false }); this.rest = resting(this); this.long = f(1); list.forEach((b, i) => { this.long[i] = Math.max(this.S[i * 4], this.S[i * 4 + 1], this.S[i * 4 + 2]); if (this.long[i] > 0.01) return; const v = (k) => ((Math.sin(i * k + 22.1) * 43758.5) % 1 + 1) % 1; this.rest.set([(v(12.9) - 0.5) * 2.4, 0.8 + v(78.2) * 4, (v(37.7) - 0.5) * 0.7], i * 7); }); // blocks that wait unseen, like spare tiles, are spread out as points
+    this.sum = new Sumday(() => {}); this.two = new Slide(); this.LA = f(4); this.LE = f(4); this.reset(); if (!tools) for (const step of this.settle()) void step;
+  }
+  /** Its first three seconds, so that everything hangs still when someone sees it. */
+  *settle() {
+    const { list } = this; for (let i = 0; i < 90; i++) { this.step(1 / 30, { live: false }); if (i % 12 === 11) yield; } this.rest = resting(this); this.long = new Float32Array(this.n); list.forEach((b, i) => { this.long[i] = Math.max(this.S[i * 4], this.S[i * 4 + 1], this.S[i * 4 + 2]); if (this.long[i] > 0.01) return; const v = (k) => ((Math.sin(i * k + 22.1) * 43758.5) % 1 + 1) % 1; this.rest.set([(v(12.9) - 0.5) * 2.4, 0.8 + v(78.2) * 4, (v(37.7) - 0.5) * 0.7], i * 7); }); // blocks that wait unseen, like spare tiles, are spread out as points
   }
   paint(i, c) { for (let k = 0; k < 4; k++) { this.A[i * 4 + k] = c[k]; this.E[i * 4 + k] = c[4 + k]; } }
   /** A new node, at this place. */
   hang(x = 0, y = 0, z = 0) { this.at0.push(V(x, y, z)); return this.nodes++; }
 
-  build() {
+  build(K) {
     let node = 0, dim = SHELL, o = V(); const list = this.list, box = (x, y, z, sx, sy, sz, c, rx = 0, ry = 0, rz = 0, more = {}) => { const q = turn(rx, ry, rz), b = { p: V(x, y, z).add(o).sub(this.at0[node]).toArray(), q: [q.x, q.y, q.z, q.w], s: [sx, sy, sz], bend: [0, 0, 0, 0, 0, 0, 0, 0], color: Array.isArray(c) ? D : c, cut: 0, plate: false, ink: Array.isArray(c) ? c : null, node, dim, ...more }; list.push(b); return b; };
-    const text = (t, x, y, z, w, h, color, more = {}) => { const l = { t, p: V(x, y, z).add(o).sub(this.at0[node]), w, h, color, node, dim, on: 1, ...more }; this.labels.push(l); return l; }, on = (n, f) => { const was = node; node = n; f(); node = was; }, K = kit();
+    const text = (t, x, y, z, w, h, color, more = {}) => { const l = { t, p: V(x, y, z).add(o).sub(this.at0[node]), w, h, color, node, dim, on: 1, ...more }; this.labels.push(l); return l; }, on = (n, f) => { const was = node; node = n; f(); node = was; };
     // ---- the shell: floors, walls, back walls, name plates, lamps
     const wide = RW * 2 + TH * 3; box(0, 0.03, 0, wide + 0.16, 0.06, DP + 0.16, G); box(0, 0.28, -0.12, wide, 0.44, DP - 0.24, D); for (const x of [-1, 1]) box(x * (wide / 2 - 0.02), 0.28, 0.372, 0.04, 0.44, 0.24, D); box(0, 0.487, 0.372, wide - 0.084, 0.024, 0.24, D); box(0, 0.074, 0.372, wide - 0.084, 0.024, 0.24, D);
     for (let r = 0; r <= 4; r++) for (let c = 0; c < 2; c++) { const y = Y(r) - TH / 2; box(X[c], y, 0, RW + TH - 0.004, TH, DP, W); box(X[c], y, DP / 2 + 0.017, RW + TH - 0.01, TH * 0.9, 0.03, G); }

@@ -75,6 +75,14 @@ export class Stage {
   readonly renderer: WebGLRenderer;
   readonly world: Scene;
   readonly camera: PerspectiveCamera;
+  level: number;
+  readonly waiting: boolean;
+  /** Seconds the logo has waited for someone. */
+  waitAt: number;
+  /** Milliseconds for a small, fixed picture. Works before anything is built. */
+  effort(pause: () => Promise<void>): Promise<number>;
+  compile(): Promise<void>;
+  waits(seconds: number): boolean;
   /** The logo and the robot can be shown. */
   readonly up: boolean;
   /** All shapes are made. */

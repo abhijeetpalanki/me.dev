@@ -1,16 +1,16 @@
 // One stage: the blocks, the face, the floor and the light. About a dozen draw calls a frame.
 import { TYPE } from "./type.js";
 import * as THREE from "three";
-import { BONES, BONE_COUNT, CABLES, CHEST, HEAD, buildRobot, COLOR, random } from "./robot.js";
+import { BONES, BONE_COUNT, CABLES, CHEST, HEAD, robotPieces, COLOR, random } from "./robot.js";
 import { BEAT, GESTURES, POSE_SIZE, solvePose } from "./pose.js";
-import { Logo, Melt } from "./logo.js";
+import { Logo, Melt, stones } from "./logo.js";
 import { Split } from "./points.js";
 import { AIR, LOGO_, Shift, ROBOT, STAIRS } from "./shift.js";
 import { Armor, buildStairs, groupOf, FRONT, PLAQUES, STEPS, riseAt, stepAt } from "./jobs.js";
 import { JOBS } from "../content/jobs.ts";
 import { Walker } from "./walk.js";
 import { Cape, dress, Suit } from "./suit.js"; import { jacket } from "./jacket.js";
-import { Crew, REACH, U as SMALL } from "./crew.js";
+import { Crew, kitPieces, REACH, U as SMALL } from "./crew.js";
 import { MEDAL, signOf, SKILLS, WORKPLACES } from "../content/skills.ts";
 import { DIMS, House, SPOT } from "./house.js";
 import { Ball } from "./ball.js";
@@ -103,7 +103,7 @@ export class Stage {
   /** makeCanvas gives a 2D canvas for the letters; tell receives game messages. */
   constructor({ canvas, context, makeCanvas, level = 0, tell = () => {}, still = false, calm = false, lazy = false }) {
     this.renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true, alpha: false, powerPreference: "high-performance" });
-    this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace; this.renderer.autoClear = false; this.renderer.info.autoReset = false;
+    this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace; this.renderer.debug.checkShaderErrors = false; /* asking after each shader makes the page wait for it */ this.renderer.autoClear = false; this.renderer.info.autoReset = false;
     this.camera = new THREE.PerspectiveCamera(26, 1, 0.5, 260); this.world = new THREE.Scene(); this.shadowWorld = new THREE.Scene();
     this.makeCanvas = makeCanvas; this.still = still; this.calm = calm; this.time = 0; this.tell = tell; this.detailOn = true; this.reset(); this.zoom = null;
     this.touches = Array.from({ length: 4 }, () => new Vector4(0, -9, 0, 0)); this.touchSlot = 1; this.hover = 0; this.tapAge = 1;
@@ -113,16 +113,34 @@ export class Stage {
       uAspect: { value: 1 }, uHorizon: { value: 0.3 }, uHeadP: { value: new Vector4() }, uHeadQ: { value: new Vector4() }, uFace: { value: V4(5) }, uFade: { value: 1 }, uDress: { value: 0 }, uAtlas: { value: null }, uLabels: { value: V4(6) }, uStairs: { value: new THREE.Vector2(0, 0) }, uStep: { value: new Vector3(0, 0, 0) }, uLogoP: { value: new Vector4() }, uLogoQ: { value: new Vector4() }, uMood: { value: 0 },
     };
     for (const [k, v] of Object.entries(LOOK)) this.uniforms[k] = { value: v.length === 2 ? new THREE.Vector2(...v) : new Vector3(...v) };
-    this.more = []; this.moreMats = []; this.dot = new THREE.Vector2(800, 0); this.up = this.whole = false; this.changes = []; this.crewMeshes = this.houseMeshes = null; this.level = level; this.work = this.building(level); if (!lazy) this.finish();
+    this.more = []; this.moreMats = []; this.dot = new THREE.Vector2(800, 0); this.up = this.whole = false; this.changes = []; this.crewMeshes = this.houseMeshes = null; this.level = level; this.work = this.building(); if (!lazy) this.finish();
   }
+  /**
+   * How long this device needs for a small, fixed picture, in milliseconds: well under 2 on a graphics chip, 4 and more where the processor has to draw.
+   * Two sizes are drawn, and only the difference counts, so waiting for the answer costs nobody a point.
+   */
+  async effort(pause) {
+    const g = this.renderer.getContext(), shader = (type, text) => { const s = g.createShader(type); g.shaderSource(s, text); g.compileShader(s); return s; }, p = g.createProgram(), out = g.createFramebuffer(), pixels = g.createRenderbuffer(), one = new Uint8Array(4);
+    const parts = [shader(g.VERTEX_SHADER, "#version 300 es\nvoid main(){ gl_Position=vec4(vec2(gl_VertexID%2,gl_VertexID/2)*4.-1.,0.,1.); }"), shader(g.FRAGMENT_SHADER, "#version 300 es\nprecision highp float; out vec4 c; void main(){ vec2 p=gl_FragCoord.xy*.01; float a=0.; for(int i=0;i<64;i++){ p=vec2(sin(p.y+a),cos(p.x*1.3))+.1; a+=dot(p,p)*.1; } c=vec4(a); }")];
+    for (const s of parts) g.attachShader(p, s); g.linkProgram(p); g.bindRenderbuffer(g.RENDERBUFFER, pixels); g.renderbufferStorage(g.RENDERBUFFER, g.RGBA8, 512, 512); g.bindFramebuffer(g.FRAMEBUFFER, out); g.framebufferRenderbuffer(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.RENDERBUFFER, pixels); g.useProgram(p);
+    const took = (size) => { const t = performance.now(); g.viewport(0, 0, size, size); g.drawArrays(g.TRIANGLES, 0, 3); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, one); return performance.now() - t; };
+    took(16); await pause(); took(256); const small = took(256); await pause(); let large = took(512); if (large - small > 6) { await pause(); large = Math.min(large, took(512)); } // a second look, in case the page was busy
+    g.deleteFramebuffer(out); g.deleteRenderbuffer(pixels); g.deleteProgram(p); for (const s of parts) g.deleteShader(s); this.renderer.resetState(); return (large - small) / 3;
+  }
+  /** Gets every shader ready while the page goes on. The picture waits for it, not the visitor. */
+  async compile() { await Promise.all([this.renderer.compileAsync(this.world, this.camera), this.shadow ? this.renderer.compileAsync(this.shadowWorld, this.camera) : null]); }
   /** Everything that has to be made, a piece at a time, so that a page never stands still for it. First the logo and the robot, then the rest. */
-  *building(level) {
-    this.buildSet(); yield; const L = LEVELS[level]; this.detail = L.detail; yield* this.blocks(L.detail, L); this.setLevel(level); this.resize(this.w ?? 1, this.h ?? 1, this.dpr ?? 1); this.up = true; yield;
-    this.buildCrew(); yield; yield* this.buildHouse(); yield; this.buildChanges(this.forChanges); const L2 = LEVELS[this.level]; for (const g of [this.crewMeshes, this.houseMeshes]) g[2].visible = g[3].visible = L2.mirror; this.setFine(L2.fine); this.whole = true;
+  *building() {
+    this.buildSet(); yield; const level = this.level, L = LEVELS[level]; this.detail = L.detail; yield* this.blocks(L.detail, L); this.setLevel(level); this.resize(this.w ?? 1, this.h ?? 1, this.dpr ?? 1); this.up = true; yield;
+    const crewKit = yield* kitPieces(); yield; this.buildCrew(crewKit); yield; yield* this.buildHouse(); yield; this.buildChanges(this.forChanges); const L2 = LEVELS[this.level]; for (const g of [this.crewMeshes, this.houseMeshes]) g[2].visible = g[3].visible = L2.mirror; this.setFine(L2.fine); this.whole = true;
   }
   /** Works on it for a few milliseconds at a time. until: "up" for the logo and the robot, "whole" for all of it. */
   build(ms, until = "whole") { const end = performance.now() + ms; while (!this[until] && performance.now() < end) this.work.next(); return this[until]; }
   finish() { return this.build(Infinity); }
+  /** The logo waits for someone. Nothing moves then but the light on it. */
+  get waiting() { return this.goal === "logo" && this.melt?.u === 1 && !this.melt.on && !this.change; }
+  /** Time goes by for the waiting logo without a new picture. True once it has to move. */
+  waits(seconds) { if (this.awakeAt === null && !this.still && !this.script && this.waitAt + seconds > 5) return true; this.waitAt += seconds; this.time += seconds; return false; }
 
   /** Back to the heap, as if the page had just opened. */
   reset() {
@@ -178,7 +196,7 @@ export class Stage {
   setFine(fine) { for (const m of [this.mats.block, this.mats.inner, this.tieMats[0], this.crewMat, this.houseMat, ...this.moreMats]) if (m && !!m.defines.FINE !== fine) { fine ? (m.defines.FINE = 1) : delete m.defines.FINE; m.needsUpdate = true; } }
 
   *blocks(detail, L) {
-    const rnd = random(8), made = buildRobot(detail, dress); yield; const tied = buildRobot(detail, Object.assign((k) => jacket(k), { whole: true })); yield; const bare = made.filter((b) => !b.suit).length, tie = tied.slice(bare), suit = made.filter((b) => b.suit), all = made.filter((b) => !b.suit), outer = all.filter((b) => !b.inner), robot = [...outer.filter((b) => b.plate), ...outer.filter((b) => !b.plate), ...all.filter((b) => b.inner)], n = robot.length, nPlates = outer.filter((b) => b.plate).length, nOuter = outer.length;
+    const rnd = random(8), made = yield* robotPieces(detail, dress); yield; const tied = yield* robotPieces(detail, Object.assign((k) => jacket(k), { whole: true })); yield; const bare = made.filter((b) => !b.suit).length, tie = tied.slice(bare), suit = made.filter((b) => b.suit), all = made.filter((b) => !b.suit), outer = all.filter((b) => !b.inner), robot = [...outer.filter((b) => b.plate), ...outer.filter((b) => !b.plate), ...all.filter((b) => b.inner)], n = robot.length, nPlates = outer.filter((b) => b.plate).length, nOuter = outer.length;
     made.filter((b) => !b.suit).forEach((b, i) => (b.coat = tied[i].color)); yield;
     const pose = new Float32Array(POSE_SIZE); solvePose(this.poseState(0, true), pose);
     const height = (b) => pose[b.bone * 8 + 1] + b.p[1] * 0.6; 
@@ -190,9 +208,9 @@ export class Stage {
       data.aPile.set([Math.cos(a) * r, Math.min(b.s[0], b.s[2]) * 0.5 + rnd() ** 1.25 * top, Math.sin(a) * r * 0.8 + 0.15, clamp((height(b) / 5.7) * 0.8 + rnd() * 0.2)], i * 4);
       if (i < nOuter) seeds.set([rnd(), rnd(), ...Array.from({ length: 3 }, () => rnd() * 2 - 1), ...new Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).normalize().toArray()], i * 8);
     });
-    yield; this.shift = new Shift({ count: nOuter, home: data.aHome, turn: data.aTurn, size: Float32Array.from(outerOnes.flatMap((i) => robot[i].s)), order: Float32Array.from(outerOnes, (i) => data.aPile[i * 4 + 3]), seeds, out: Float32Array.from(outerOnes.flatMap((i) => { const b = robot[i], v = b.plate ? new Vector3(0, 0, 1).applyQuaternion(new THREE.Quaternion(...b.q)) : BROWS.has(b.bone) ? new Vector3(0, 0, 1) : new Vector3(b.p[0], 0, b.p[2]); v.lengthSq() > 1e-4 ? v.normalize() : v.set(0, 0, 1); if (b.bone === BONES.head && v.y < -0.45) v.set(v.x * 0.5, v.y * 0.25, v.z + 0.7).normalize(); /* the chin comes in from the front, clear of the collar */ return v.toArray(); })), over: Uint8Array.from(outerOnes, (i) => (robot[i].over || (robot[i].plate && robot[i].lift >= 0.022) || CALVES.has(robot[i].bone) || BROWS.has(robot[i].bone) ? 1 : 0)), tight: Uint8Array.from(outerOnes, (i) => { const b = robot[i], n = b.plate ? new Vector3(0, 0, 1).applyQuaternion(new THREE.Quaternion(...b.q)) : null; return n && ((INNER_L.has(b.bone) && n.x > 0.35) || (INNER_R.has(b.bone) && n.x < -0.35) || (b.bone === BONES.chest && b.p[1] > 1.04) || (b.bone === BONES.head && b.p[1] < 0.3 && Math.abs(b.p[0]) < 0.3)) ? 1 : 0; }), shy: Uint8Array.from(outerOnes, (i) => (robot[i].bone === BONES.head && robot[i].p[1] < 0.35 && robot[i].p[2] < 0 && Math.abs(robot[i].p[0]) > 0.24 ? 1 : 0)), reach: Uint8Array.from(outerOnes, (i) => (HANDS.has(robot[i].bone) || (robot[i].bone === BONES.head && Math.abs(robot[i].p[0]) > 0.24 && robot[i].p[2] < 0.12) ? 1 : 0)), behind: Uint8Array.from(outerOnes, (i) => { const b = robot[i], n = b.bone === BONES.chest ? 0 : b.bone === BONES.doorL ? -CHEST.hinge[0] : b.bone === BONES.doorR ? CHEST.hinge[0] : null; if (n === null || groupOf(b) <= 0) return 0; const x = b.p[0] + n, z = b.p[2] + (n ? CHEST.hinge[2] : 0); return Math.abs(x) < 0.4 && b.p[1] > 0.2 && b.p[1] < 0.96 && z > 0.12 ? 1 : 0; }) }, { logo: (this.logo_ = new Logo(nOuter)), crew: unseen, house: unseen, jobs: (this.armor = new Armor(robot, nOuter, suit)) }); this.shift.level = this.worn ?? 0; this.shift.bones = pose; this.seeds = seeds;
+    yield; const bed = yield* stones(nOuter); yield; this.shift = new Shift({ count: nOuter, home: data.aHome, turn: data.aTurn, size: Float32Array.from(outerOnes.flatMap((i) => robot[i].s)), order: Float32Array.from(outerOnes, (i) => data.aPile[i * 4 + 3]), seeds, out: Float32Array.from(outerOnes.flatMap((i) => { const b = robot[i], v = b.plate ? new Vector3(0, 0, 1).applyQuaternion(new THREE.Quaternion(...b.q)) : BROWS.has(b.bone) ? new Vector3(0, 0, 1) : new Vector3(b.p[0], 0, b.p[2]); v.lengthSq() > 1e-4 ? v.normalize() : v.set(0, 0, 1); if (b.bone === BONES.head && v.y < -0.45) v.set(v.x * 0.5, v.y * 0.25, v.z + 0.7).normalize(); /* the chin comes in from the front, clear of the collar */ return v.toArray(); })), over: Uint8Array.from(outerOnes, (i) => (robot[i].over || (robot[i].plate && robot[i].lift >= 0.022) || CALVES.has(robot[i].bone) || BROWS.has(robot[i].bone) ? 1 : 0)), tight: Uint8Array.from(outerOnes, (i) => { const b = robot[i], n = b.plate ? new Vector3(0, 0, 1).applyQuaternion(new THREE.Quaternion(...b.q)) : null; return n && ((INNER_L.has(b.bone) && n.x > 0.35) || (INNER_R.has(b.bone) && n.x < -0.35) || (b.bone === BONES.chest && b.p[1] > 1.04) || (b.bone === BONES.head && b.p[1] < 0.3 && Math.abs(b.p[0]) < 0.3)) ? 1 : 0; }), shy: Uint8Array.from(outerOnes, (i) => (robot[i].bone === BONES.head && robot[i].p[1] < 0.35 && robot[i].p[2] < 0 && Math.abs(robot[i].p[0]) > 0.24 ? 1 : 0)), reach: Uint8Array.from(outerOnes, (i) => (HANDS.has(robot[i].bone) || (robot[i].bone === BONES.head && Math.abs(robot[i].p[0]) > 0.24 && robot[i].p[2] < 0.12) ? 1 : 0)), behind: Uint8Array.from(outerOnes, (i) => { const b = robot[i], n = b.bone === BONES.chest ? 0 : b.bone === BONES.doorL ? -CHEST.hinge[0] : b.bone === BONES.doorR ? CHEST.hinge[0] : null; if (n === null || groupOf(b) <= 0) return 0; const x = b.p[0] + n, z = b.p[2] + (n ? CHEST.hinge[2] : 0); return Math.abs(x) < 0.4 && b.p[1] > 0.2 && b.p[1] < 0.96 && z > 0.12 ? 1 : 0; }) }, { logo: (this.logo_ = new Logo(nOuter, bed)), crew: unseen, house: unseen, jobs: (this.armor = new Armor(robot, nOuter, suit)) }); this.shift.level = this.worn ?? 0; this.shift.bones = pose; this.seeds = seeds;
     yield; const least = Math.min(...outerOnes.map((i) => height(robot[i]))), tallest = Math.max(...outerOnes.map((i) => height(robot[i]))), rise = Float32Array.from(outerOnes, (i) => (height(robot[i]) - least) / (tallest - least)), loose = (i) => ARMS.has(robot[i].bone);
-    yield; this.melt = new Melt(this.shift, this.logo_, standing, rise, outerOnes.map((i) => (loose(i) ? 1 : 0))); this.melt.jump(this.goal === "logo"); this.forChanges = { robot, pose, rise, loose }; this.shift.jump(this.goal); yield;
+    yield; this.melt = new Melt(this.shift, this.logo_, standing, rise, outerOnes.map((i) => (loose(i) ? 1 : 0))); yield* this.melt.prepare(); this.melt.jump(this.goal === "logo"); this.forChanges = { robot, pose, rise, loose }; this.shift.jump(this.goal); yield;
     this.buildSuit(suit, nOuter, detail > 1); yield;
     this.onHead = outerOnes.filter((i) => robot[i].bone === BONES.head && !this.armor.group[i]); this.onFrame = outerOnes.filter((i) => !this.armor.group[i]); this.onBadge = outerOnes.filter((i) => robot[i].bone === BONES.badge);
     const part = (from, to_) => Object.fromEntries(names.map((k) => [k, new THREE.InstancedBufferAttribute(data[k].slice(from * 4, to_ * 4), 4)])), A = { plates: part(0, nPlates), blocks: part(nPlates, nOuter), inner: part(nOuter, n) };
@@ -241,8 +259,8 @@ export class Stage {
     const meshes = [mesh(fine, mat, 0), mesh(rest, mat, 0), mesh(low, mirror, -5), mesh(rest, mirror, -5)], shadow = [mesh(low, dark, 0), mesh(rest, dark, 0)], all = new THREE.Group(); all.add(...meshes); all.visible = false; this.world.add(all); this.shadowWorld.add(...shadow); for (const m of meshes) m.visible = true; return { mat, meshes, shadow, all, fly, plates, blocks };
   }
   /** Six robots and their cube: one set of plates, one of plain blocks, six faces and six signs. */
-  buildCrew() {
-    const C = (this.crew = new Crew()); C.onTrip = (bad) => this.onTrip?.(bad); ({ mat: this.crewMat, meshes: this.crewMeshes, shadow: this.crewShadow, all: this.squadOf, fly: this.crewFly } = this.crowd(C, 7)); const mesh = this.plainMesh;
+  buildCrew(tools) {
+    const C = (this.crew = new Crew(tools)); C.onTrip = (bad) => this.onTrip?.(bad); ({ mat: this.crewMat, meshes: this.crewMeshes, shadow: this.crewShadow, all: this.squadOf, fly: this.crewFly } = this.crowd(C, 7)); const mesh = this.plainMesh;
     const g = this.faceShape.clone(); g.scale(SMALL, SMALL, SMALL); this.crewFaces = C.heads.map(() => { const m = mesh(g, this.material(S.FACE_VERTEX, S.FACE_FRAGMENT, {}, { uHeadP: { value: new Vector4() }, uHeadQ: { value: new Vector4() }, uFace: { value: Array.from({ length: 5 }, () => new Vector4()) }, uFade: { value: 1 } }), 2); this.world.add(m); return m; });
     // the signs on their chests: names, years, and how fast this page runs
     this.words = [...new Set([...C.names, ...SKILLS.flatMap((k) => k.signs), ...WORKPLACES.map((w) => signOf(w.year)), ...MEDAL.signs, "fps"])]; this.wordCanvas = this.makeCanvas(1024, 512); this.wordInk = this.wordCanvas.getContext("2d", { willReadFrequently: true }); this.wordMap = new THREE.DataTexture(new Uint8Array(1024 * 512 * 4), 1024, 512); Object.assign(this.wordMap, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 4 }); this.fps = 60;
@@ -254,7 +272,7 @@ export class Stage {
   }
   /** The robot's house: its blocks, the robot's face, and every word on it in one draw call. */
   *buildHouse() {
-    const H = (this.house = new House()); H.onVisit = (v) => this.onVisit?.(v, -1, true); yield; ({ mat: this.houseMat, meshes: this.houseMeshes, shadow: this.houseShadow, all: this.houseOf, fly: this.houseFly } = this.crowd(H, DIMS)); const V4 = (n) => Array.from({ length: n }, () => new Vector4());
+    const tools = yield* kitPieces(); yield; const H = (this.house = new House(tools)); yield; yield* H.settle(); H.onVisit = (v) => this.onVisit?.(v, -1, true); yield; ({ mat: this.houseMat, meshes: this.houseMeshes, shadow: this.houseShadow, all: this.houseOf, fly: this.houseFly } = this.crowd(H, DIMS)); const V4 = (n) => Array.from({ length: n }, () => new Vector4());
     this.houseFace = this.plainMesh(this.faceShape, this.material(S.FACE_VERTEX, S.FACE_FRAGMENT, {}, { uHeadP: { value: new Vector4() }, uHeadQ: { value: new Vector4() }, uFace: { value: V4(5) }, uFade: { value: 1 } }), 2); this.world.add(this.houseFace); yield;
     // words that never change sit in one picture. Sumday's numbers can be anything, so they have a small one of their own
     const L = H.labels, n = L.length, quad = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(), flat = (w, h) => { const t = new THREE.DataTexture(new Uint8Array(w * h), w, h, THREE.RedFormat); Object.assign(t, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 4 }); return t; };
@@ -263,7 +281,7 @@ export class Stage {
     this.houseWords = this.plainMesh(g, this.material(`attribute vec4 tP,tQ,tCell,tInk; attribute vec2 tWide; varying vec2 vUv; varying vec4 vInk; varying float vFew;
       vec3 qr(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
       void main(){ vec4 C=tCell; vFew=floor(C.x*.25+.01); C.x-=4.*vFew; vUv=C.xy+vec2(uv.x,1.-uv.y)*C.zw; vInk=tInk; gl_Position=projectionMatrix*viewMatrix*vec4(tP.xyz+qr(tQ,vec3(position.xy*tWide*tP.w,0.)),1.); }`,
-      `precision highp float; uniform sampler2D uSheet,uFew,uSaid; varying vec2 vUv; varying vec4 vInk; varying float vFew; void main(){ float a=vFew>1.5?texture2D(uSaid,vUv).r:vFew>.5?texture2D(uFew,vUv).r:texture2D(uSheet,vUv).r; gl_FragColor=vec4(vInk.rgb,a*vInk.a); }`, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }, { uSheet: { value: this.sheet.map }, uFew: { value: this.few.map }, uSaid: { value: this.said.map } }), 3); this.world.add(this.houseWords); yield; this.drawHouse(); yield; this.buildScreen();
+      `precision highp float; uniform sampler2D uSheet,uFew,uSaid; varying vec2 vUv; varying vec4 vInk; varying float vFew; void main(){ float a=vFew>1.5?texture2D(uSaid,vUv).r:vFew>.5?texture2D(uFew,vUv).r:texture2D(uSheet,vUv).r; gl_FragColor=vec4(vInk.rgb,a*vInk.a); }`, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }, { uSheet: { value: this.sheet.map }, uFew: { value: this.few.map }, uSaid: { value: this.said.map } }), 3); this.world.add(this.houseWords); yield; yield* this.drawingHouse(); yield; this.buildScreen();
   }
   /** The screen that rolls down in front of a room, with a picture of the live project. The pictures load the first time they are needed. */
   buildScreen() {
@@ -278,9 +296,10 @@ export class Stage {
     const o = SPOT[this.rolledFor], u = this.rolled; U.uAt.value.set(o.x, o.y + 0.5, 0.565, 1.24); U.uDown.value.x = u * u * (3 - 2 * u) * 1.001; U.uPicture.value = this.pictures.get(this.rolledFor) ?? this.blankPicture;
   }
   /** Writes every fixed word of the house on its picture, in rows. */
-  drawHouse() {
+  drawHouse() { for (const step of this.drawingHouse()) void step; }
+  *drawingHouse() {
     const { ink: c, map, at } = this.sheet, W = 1024, T = 2048; at.clear(); c.clearRect(0, 0, W, T); let x = 0, y = 0, row = 0; const put = (t, w, h) => { const key = t + "|" + Math.round((w / h) * 20), ph = t.includes("\n") || (w === h && w > 0.26) ? 150 : w / h > 5 ? 56 : w / h > 1.5 ? 68 : 92, pw = Math.ceil(ph * (w / h)); if (at.has(key)) return; if (x + pw + 4 > W) { x = 0; y += row + 4; row = 0; } this.write(c, t, x, y, pw, ph); at.set(key, [x / W, y / T, pw / W, ph / T]); x += pw + 4; row = Math.max(row, ph); };
-    const words = this.house.words(); words.sort((a, b) => b[1] / b[2] - a[1] / a[2]); for (const w of words) put(...w); const px = c.getImageData(0, 0, W, T).data; for (let i = 0; i < W * T; i++) map.image.data[i] = px[i * 4 + 3]; map.needsUpdate = true; for (const f of this.few.at) f[2] = null; this.said.was = null;
+    const words = this.house.words(); words.sort((a, b) => b[1] / b[2] - a[1] / a[2]); for (const [i, w] of words.entries()) { put(...w); if (i % 24 === 23) yield; } for (let y = 0; y < T; y += 512) { yield; const px = c.getImageData(0, y, W, 512).data, from = y * W; for (let i = 0; i < W * 512; i++) map.image.data[from + i] = px[i * 4 + 3]; } map.needsUpdate = true; for (const f of this.few.at) f[2] = null; this.said.was = null;
   }
   write(c, t, x, y, w, h) {
     if (t === "logo") return this.logo(c, [x, y, w]); c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = c.strokeStyle = "#fff"; if (t === "ring") { c.lineWidth = w * 0.07; c.beginPath(); c.arc(x + w / 2, y + h / 2, w * 0.4, 0, 6.2832); c.stroke(); c.globalAlpha = 0.35; c.beginPath(); c.arc(x + w / 2, y + h / 2, w * 0.3, 0, 6.2832); c.fill(); c.globalAlpha = 1; return; }

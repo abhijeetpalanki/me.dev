@@ -1,7 +1,7 @@
 // The crew of six. Six small robots with the big one's head, one for each kind of work, and the cube they finish together.
 // Bones first, then parts on bones, like the big robot. Everything here is in a robot's own space, then made smaller and put in its place.
 import { Matrix4, Quaternion, Vector3 } from "three";
-import { BONES, COLOR, CUT, buildRobot } from "./robot.js";
+import { BONES, COLOR, CUT, robotPieces } from "./robot.js";
 import { aim, reach, turn } from "./pose.js";
 import { CREW, MEDAL } from "../content/skills.ts";
 
@@ -20,8 +20,8 @@ const MEDAL_AT = V(-0.5, 0.58, 0.232);
 const finger = (side, i, j) => B.fingers + side * 8 + i * 2 + j;
 
 /** The parts of one small robot, cut with the big robot's own tools. */
-export function kit() {
-  let tools = null; const made = buildRobot(1, (k) => { tools = k; }), { plate, tube, ball, out } = tools, one = { bone: "pelvis" };
+export function* kitPieces() {
+  let tools = null; const made = yield* robotPieces(1, (k) => { tools = k; }); yield; const { plate, tube, ball, out } = tools, one = { bone: "pelvis" };
   const cutOut = (make) => { const n = out.length; make(); return out.splice(n).map(({ p, q, s, bend, color, cut, plate: isPlate }) => ({ p, q, s, bend, color, cut: cut ?? 0, plate: !!isPlate })); };
   const box = (x, y, z, sx, sy, sz, color, rx = 0, ry = 0, rz = 0, extra = {}) => { const q = turn(rx, ry, rz); out.push({ p: [x, y, z], q: [q.x, q.y, q.z, q.w], s: [sx, sy, sz], bend: [0, 0, 0, 0, 0, 0, 0, 0], color, cut: 0, ...extra }); };
   const row = (S, n, a, b, color, o = {}) => { for (let i = 0; i < n; i++) plate(one.bone, S, (i - 0.5) / n, (i + 0.5) / n, a, b, { t: 0.05, color, gap: 0.012, ...o }); };
@@ -60,9 +60,11 @@ export function dressBot(add) {
     add(B["thigh" + k], "thigh", "leg"); add(B["shin" + k], "shin", "leg"); add(B["foot" + k], "foot", "leg");
   }
 }
+/** The same, all at once. */
+export function kit() { const work = kitPieces(); for (;;) { const { done, value } = work.next(); if (done) return value; } }
 /** Every block of the six. Plates first, then plain blocks, then the cube's. */
-export function buildCrew() {
-  const list = [], { part } = kit(); const tick = new Set(part.stamp.slice(-2)), add = (robot, bone, name, where, at = null, q = null, over = {}) => part[name].forEach((b) => { const p = V(...b.p), r = new Quaternion(...b.q); if (at) { p.applyQuaternion(q ?? I).add(at); r.premultiply(q ?? I); } list.push({ ...b, p: p.toArray(), q: [r.x, r.y, r.z, r.w], robot, bone, part: where, tick: tick.has(b), ...over }); });
+export function buildCrew(tools = kit()) {
+  const list = [], { part } = tools; const tick = new Set(part.stamp.slice(-2)), add = (robot, bone, name, where, at = null, q = null, over = {}) => part[name].forEach((b) => { const p = V(...b.p), r = new Quaternion(...b.q); if (at) { p.applyQuaternion(q ?? I).add(at); r.premultiply(q ?? I); } list.push({ ...b, p: p.toArray(), q: [r.x, r.y, r.z, r.w], robot, bone, part: where, tick: tick.has(b), ...over }); });
   for (let r = 0; r < 6; r++) {
     dressBot((...a) => add(r, ...a));
     if (r === BACK) add(r, B.tool, "wrench", "tool"); if (r === AI_) { add(r, B.tool, "horns", "tool"); add(r, B.medal, "medal", "tool"); } if (r === TEST) add(r, B.tool, "stamp", "tool"); if (r === WATCH) add(r, B.tool, "ring", "tool"); if (r === SHIP) { add(r, B.tool, "pole", "tool"); for (let i = 0; i < 15; i++) add(r, B.flag + i, "cell", "tool", null, null, { color: (Math.floor(i / 3) + (i % 3)) % 2 ? D : W }); }
@@ -122,8 +124,8 @@ export const EXTRA = 62; // the cube's own blocks
 
 /** Six robots that live: they look, wait, wave, wobble, answer a tap, and pass the cube on. */
 export class Crew {
-  constructor() {
-    const list = (this.list = buildCrew()), m = (this.m = list.length), n = (this.n = m + EXTRA), f = (k) => new Float32Array(n * k); this.nPlates = list.filter((b) => b.plate).length;
+  constructor(tools) {
+    const list = (this.list = buildCrew(tools)), m = (this.m = list.length), n = (this.n = m + EXTRA), f = (k) => new Float32Array(n * k); this.nPlates = list.filter((b) => b.plate).length;
     this.P = f(4); this.Q = f(4); this.S = f(4); this.A = f(4); this.E = f(4); this.size = f(3); this.robot = new Uint8Array(n).fill(6); this.bone = new Uint16Array(m); this.home = new Float32Array(m * 3); this.turn = new Float32Array(m * 4); list.forEach((b, i) => { this.size.set(b.s, i * 3); this.robot[i] = b.robot; this.bone[i] = b.robot * BN + b.bone; this.home.set(b.p, i * 3); this.turn.set(b.q, i * 4); });
     this.names = NAMES; this.bones = new Float32Array(6 * BN * 7); this.heads = AT.map(() => ({ p: V(), q: new Quaternion(), face: null })); this.signs = AT.map(() => ({ p: V(), q: new Quaternion(), word: 0 })); this.ticks = 0; this.reset(); this.solve(0); this.place(); this.rest = resting(this); this.LA = this.A; this.LE = this.E;
   }

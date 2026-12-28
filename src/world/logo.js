@@ -1,7 +1,7 @@
 // The robot at rest: every block becomes one stone of the AP logo, and flies back when someone touches it.
 // Two blocks never cross on the way: each pair is matched so that straight paths keep apart, all blocks set off together,
 // and the swirl moves the whole space at once, so it can't push one block through another.
-import { pair, sizes, slices } from "./points.js";
+import { pairs, measure, slices } from "./points.js";
 const TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b), smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 export const LOGO = { wide: 3.5, foot: 0.07, ring: 0.095, row: 0.088, gap: 0.012, deep: 0.36 };
 const UNIT = LOGO.wide / 982, X = (x) => (x - 488) * UNIT, Y = (y) => LOGO.foot + (899 - y) * UNIT;
@@ -20,9 +20,9 @@ const far = (e, x, y) => { const t = clamp((x - e.ax) * e.ux + (y - e.ay) * e.uy
 const within = (P, x, y) => { let n = 0; for (let i = 0; i < P.length; i++) { const [ax, ay] = P[i], [bx, by] = P[(i + 1) % P.length]; if (ay > y !== by > y && x < ax + ((y - ay) / (by - ay)) * (bx - ax)) n++; } return n % 2 === 1; };
 
 /** Where stones can lie: a gold rim that follows the outline, and rows of white ones inside it. */
-function beds() {
+function* beds() {
   const beds = [], w = LOGO.ring, EPS = 1e-4;
-  PARTS.forEach((part, which) => {
+  for (const [which, part] of PARTS.entries()) {
     const E = edges(part), P = part.line, free = (x, y, d) => within(P, x, y) && E.every((e) => far(e, x, y) > d - EPS), runs = (ok, size, put) => { for (let i = 0; i < ok.length; i++) if (ok[i]) { let j = i; while (j < ok.length - 1 && ok[j + 1]) j++; if (j > i) put((i / (ok.length - 1)) * size, (j / (ok.length - 1)) * size); i = j; } };
     // the rim: every stone is cut at its ends, so corners meet in a clean miter and bowls close without gaps
     const bend = (p, q) => Math.atan2(p.ux * q.uy - p.uy * q.ux, p.ux * q.ux + p.uy * q.uy), S = part.side, last = E.length - 1;
@@ -31,12 +31,16 @@ function beds() {
     let along = 0; E.forEach((e, i) => { const t0 = Math.tan((S * bend(E[i ? i - 1 : last], e)) / 2), t1 = Math.tan((S * bend(e, E[i === last ? 0 : i + 1])) / 2), from = (w / 2) * t0, len = e.l - from - (w / 2) * t1, start = along; along += e.l;
       beds.push({ rim: true, which, len, along: start, at: (k, n) => { const [a, b] = share(k, n, len, t0, t1), t = from + a + b / 2; return { x: e.ax + e.ux * t - (e.uy * S * w) / 2, y: e.ay + e.uy * t + (e.ux * S * w) / 2, a: Math.atan2(e.uy, e.ux), w: b, h: w, cutA: k ? 0 : S * t0, cutB: k < n - 1 ? 0 : -S * t1 }; } }); });
     const ys = P.map((p) => p[1]), lo = Math.min(...ys) + w + LOGO.gap, hi = Math.max(...ys) - w - LOGO.gap, rows = Math.round((hi - lo) / LOGO.row), h = (hi - lo) / rows; for (let r = 0; r < rows; r++) { const y = lo + r * h, x0 = -LOGO.wide / 2, ok = []; for (let i = 0; i <= 560; i++) { const x = x0 + (i / 560) * LOGO.wide; let good = true; for (let k = 0; k < 4 && good; k++) good = free(x, y + 0.002 + ((h - 0.004) * k) / 3, w + LOGO.gap); ok.push(good); }
+      if (r % 4 === 3) yield;
       runs(ok, LOGO.wide, (a, b) => { if (b - a > 0.025) beds.push({ rim: false, which, len: b - a, row: r, at: (k, n) => ({ x: x0 + a + ((b - a) * (k + 0.5)) / n, y: y + h / 2, a: 0, w: (b - a) / n, h }) }); }); }
-  }); return beds;
+  }
+  return beds;
 }
 /** Exactly n stones: first the length that comes closest, then one more in the beds with the longest stones. */
-export function layout(n) {
-  const B = beds(), size = (b, m) => Math.max(1, Math.round((b.len / m) * (b.rim ? 0.85 : 1))); let a = 0.02, b = 0.6; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (B.reduce((s, q) => s + size(q, m), 0) > n) a = m; else b = m; }
+export function layout(n) { const work = stones(n); for (;;) { const { done, value } = work.next(); if (done) return value; } }
+/** The same, a few rows at a time. */
+export function* stones(n) {
+  const B = yield* beds(), size = (b, m) => Math.max(1, Math.round((b.len / m) * (b.rim ? 0.85 : 1))); let a = 0.02, b = 0.6; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (B.reduce((s, q) => s + size(q, m), 0) > n) a = m; else b = m; }
   const N = B.map((q) => size(q, b)); let left = n - N.reduce((s, v) => s + v, 0); while (left-- > 0) { let i = 0; B.forEach((q, k) => { if (q.len / N[k] > B[i].len / N[i]) i = k; }); N[i]++; }
   return B.flatMap((q, i) => Array.from({ length: N[i] }, (_, k) => ({ ...q.at(k, N[i]), rim: q.rim, all: q.all, which: q.which, row: q.row ?? 0, along: q.rim ? q.along + (q.len * (k + 0.5)) / N[i] : 0 })));
 }
@@ -47,8 +51,8 @@ const HOT = [1.25, 0.46, 0.09], DEEP = LOGO.deep;
 
 /** The logo as a place for blocks to be: it turns slowly, breathes, and lights up along its edges and under a finger. */
 export class Logo {
-  constructor(n) {
-    this.n = n; this.stones = layout(n); this.p = new Float32Array(n * 3); this.s = new Float32Array(n * 3); this.q = new Float32Array(n * 4); this.paint = new Float32Array(n * 8); this.order = new Float32Array(n); this.cut = new Float32Array(n);
+  constructor(n, stones = layout(n)) {
+    this.n = n; this.stones = stones; this.p = new Float32Array(n * 3); this.s = new Float32Array(n * 3); this.q = new Float32Array(n * 4); this.paint = new Float32Array(n * 8); this.order = new Float32Array(n); this.cut = new Float32Array(n);
     this.of = new Int32Array(n); this.base = new Float32Array(n * 3); this.heat = new Float32Array(n); this.round = Math.max(...this.stones.map((s) => s.along)) || 1; this.turn = 0; this.finger = null; this.warm = 0; this.stones.forEach((_, i) => (this.of[i] = i)); this.deal();
   }
   /** Which block becomes which stone. */
@@ -73,11 +77,15 @@ export class Melt {
   static SHRUNK = 0.27; static LAND = 0.75;
   /** rest: where every block's middle is on the standing robot, three numbers a block. rise: 0 at the feet, 1 at the head. sways: 1 for the arms, which are never quite still. */
   constructor(shift, logo, rest, rise, sways) {
-    const n = shift.n; Object.assign(this, { shift, logo, n, rise }); this.u = 0; this.dir = 0; this.on = false; this.hurry = 1; this.wave = new Float32Array(n);
+    const n = shift.n; Object.assign(this, { shift, logo, n, rise, rest, sways }); this.u = 0; this.dir = 0; this.on = false; this.hurry = 1; this.wave = new Float32Array(n);
+  }
+  /** Finds the way of every block, a little at a time. */
+  *prepare() {
+    const { logo, n, rest, sways } = this;
     // a fair start, then swap any two whose paths would come close: in the end no pair can cross
-    const flat = Float64Array.from(logo.stones.flatMap((s) => [s.x, s.y, 0])), fair = slices(n, rest, flat), E = new Float64Array(n * 2); this.layer = fair.layer; this.swaps = pair(n, rest, flat, fair.of, true); logo.of.set(fair.of); fair.of.forEach((j, i) => { E[i * 2] = flat[j * 3]; E[i * 2 + 1] = flat[j * 3 + 1]; }); logo.deal();
+    const flat = Float64Array.from(logo.stones.flatMap((s) => [s.x, s.y, 0])), fair = slices(n, rest, flat), E = new Float64Array(n * 2); yield; this.layer = fair.layer; this.swaps = yield* pairs(n, rest, flat, fair.of, true); logo.of.set(fair.of); fair.of.forEach((j, i) => { E[i * 2] = flat[j * 3]; E[i * 2 + 1] = flat[j * 3 + 1]; }); logo.deal(); yield;
     // how small each block has to be in the air, from its closest neighbor on the whole way
-    this.small = sizes(n, Melt.LOOKS, (i, e, out) => this.swirl(rest[i * 3] + (E[i * 2] - rest[i * 3]) * e, rest[i * 3 + 1] + (E[i * 2 + 1] - rest[i * 3 + 1]) * e, rest[i * 3 + 2] * (1 - e) + this.deep(i, e), e, 0, out), (i) => sways[i]);
+    this.small = yield* measure(n, Melt.LOOKS, (i, e, out) => this.swirl(rest[i * 3] + (E[i * 2] - rest[i * 3]) * e, rest[i * 3 + 1] + (E[i * 2 + 1] - rest[i * 3 + 1]) * e, rest[i * 3 + 2] * (1 - e) + this.deep(i, e), e, 0, out), (i) => sways[i]);
   }
   static LOOKS = 48;
   /** In the middle of the way the blocks spread out in depth. */
