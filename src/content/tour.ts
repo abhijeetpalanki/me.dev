@@ -3,7 +3,7 @@ import type { SectionId } from "./site.ts";
 /** A stop of a tour: where the robot stands, and what it says there. */
 export interface TourStop {
   /** What the robot shows there. lib/tour-guide.ts knows how. */
-  key: "start" | "job" | "skills" | "project" | "finish" | "frond" | "catalog" | "people" | "ordering" | "speed" | "tests" | "muse";
+  key: "start" | "job" | "skills" | "project" | "finish" | "frond" | "catalog" | "people" | "ordering" | "speed" | "tests" | "muse" | "native" | "sumday";
   /** Where in the 3D view it is told. */
   section: SectionId;
   title: string;
@@ -112,11 +112,36 @@ const WEB: readonly TourStop[] = [
   },
   FINISH,
 ];
+const APPS: readonly TourStop[] = [
+  { key: "start", section: "home", title: TOUR_NAME, lines: ["Here’s my mobile work, in one minute."] },
+  {
+    key: "ordering",
+    section: "jobs",
+    title: "Ordering",
+    year: "2026",
+    lines: ["I lead mobile app and kiosk ordering at Tropical Smoothie Cafe, along with the web.", "The website and the app share one TypeScript core.", "I also coach the team on React Native performance."],
+  },
+  {
+    key: "native",
+    section: "skills",
+    title: "React Native",
+    lines: ["At Sam’s Club I built native iPhone and Android modules for React Native.", "I ran app tests in parallel with Detox, which helped cut regression time by 40%."],
+    signs: ["React Native", "Detox"],
+  },
+  {
+    key: "sumday",
+    section: "projects",
+    title: "Sumday",
+    lines: ["This is Sumday, the daily number puzzle I built with Expo and React Native.", "Everyone gets the same five puzzles each day.", "It needs no account, and it collects nothing about the player."],
+  },
+  FINISH,
+];
 /** The tours. Each takes about a minute, starts on Home and ends at the resume and Contact. */
 export const TOURS = {
   main: { path: "/", stops: MAIN },
   build: { path: "/tour/build", stops: BUILD },
   web: { path: "/tour/web", stops: WEB },
+  apps: { path: "/tour/apps", stops: APPS },
 } as const satisfies Record<string, TourPlan>;
 export type TourId = keyof typeof TOURS;
 

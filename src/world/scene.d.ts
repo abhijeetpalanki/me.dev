@@ -60,6 +60,10 @@ export interface House {
   /** Turns the big book to a novel. False while the robot can't: it isn't there yet, or a page is still turning. */
   open(novel: number): boolean;
   press(key: number): boolean;
+  /** Three numbers and a target, in Sumday's room. */
+  readonly sum: { readonly solved: boolean };
+  /** The robot makes its own next move in the room it is in. False while it can't: it isn't there yet, or its hands are full. */
+  nudge(): boolean;
   hitPad(pad: number): void;
   stamp(): void;
   along(step: number): void;

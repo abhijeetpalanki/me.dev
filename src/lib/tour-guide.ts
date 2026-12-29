@@ -1,6 +1,6 @@
 import { JOBS } from "@/content/jobs";
 import { PROJECTS } from "@/content/projects";
-import { MEDAL, SKILLS } from "@/content/skills";
+import { CREW, MEDAL, SKILLS } from "@/content/skills";
 import { STORY } from "@/content/story";
 import { holdOf, TOURS, type TourId, type TourStop } from "@/content/tour";
 import { countTour } from "./counts";
@@ -10,11 +10,16 @@ import { setPaused } from "./motion";
 const roomOf = (name: string) => PROJECTS.findIndex((p) => p.name === name);
 const RADAR_ROOM = roomOf("Sponsor Radar");
 const MUSE_ROOM = roomOf("Muse");
+const SUMDAY_ROOM = roomOf("Sumday");
+/** The robot takes this long between two moves of a puzzle, in milliseconds. */
+const MOVE = 950;
 /** "What I want next" in About: the bridge. */
 const BRIDGE = STORY.findIndex((p) => p.key === "next");
 /** The plan stands there in gold for this long before the robot builds it, in seconds. */
 const PLAN = 1.7;
 const skill = (name: string) => SKILLS.find((s) => s.name === name) ?? SKILLS[0];
+/** The robot that looks after a skill, also one that is only named in the list on its card. */
+const robotOf = (name: string) => CREW.findIndex((r) => r.big.some((s) => s.name === name) || r.also.includes(name));
 
 /**
  * The one-minute tour. It walks through the sections that are there already, and holds each line long enough to read it.
@@ -29,6 +34,8 @@ export class TourGuide {
   private company = -1;
   /** The robot turns a page of the big book as soon as it stands there. */
   private page = false;
+  /** The robot is on a round of Sumday, and rests this long before its next move, in milliseconds. */
+  private round: { rest: number; moved: boolean } | null = null;
   private down: Pointer | null = null;
   private wheelSum = 0;
   private wheelAt = 0;
@@ -73,7 +80,7 @@ export class TourGuide {
     const shown = this.here?.signs?.[this.director.state.tour?.line ?? 0];
     this.director.set({ tour: null });
     if (about) this.director.settle(about);
-    if (shown) this.director.stage?.choose(skill(shown).robot, skill(shown)); // the sign says again where it was used
+    if (shown) this.director.stage?.choose(robotOf(shown), SKILLS.find((s) => s.name === shown) ?? null); // the sign says again where it was used
     this.director.stir();
     this.director.refresh();
   }
@@ -122,6 +129,7 @@ export class TourGuide {
     this.turned = false;
     this.company = -1;
     this.page = false;
+    if (this.stops[stop].key !== "sumday" || line === 0) this.round = null;
     director.set({ tour: { ...tour, stop, line } });
     const { section } = this.stops[stop];
     if (section !== director.state.section) director.tourTo(section); // its picture lands a moment later
@@ -148,9 +156,12 @@ export class TourGuide {
         else stage.choose(MEDAL.robot, MEDAL);
         break;
       case "speed":
-      case "tests": {
-        const shown = skill(signs?.[line] ?? "");
-        stage.choose(shown.robot, { ...shown, signs: [shown.name] }); // the words say where, so the sign says what
+      case "tests":
+      case "native": {
+        const name = signs?.[line] ?? "";
+        const robot = robotOf(name);
+        const own = SKILLS.find((s) => s.name === name) ?? { name, at: [], text: "", when: "", robot };
+        stage.choose(robot, { ...own, signs: [name] }); // the words say where, so the sign says what
         break;
       }
       case "frond":
@@ -169,6 +180,11 @@ export class TourGuide {
         if (stage.house.view !== MUSE_ROOM) stage.visit(MUSE_ROOM);
         stage.house.known(MUSE_ROOM); // the robot would turn the pages by itself, and ask for a tap
         this.page = line > 0;
+        break;
+      case "sumday":
+        if (stage.house.view !== SUMDAY_ROOM) stage.visit(SUMDAY_ROOM);
+        stage.house.known(SUMDAY_ROOM); // the board there would ask for a tap on a number
+        if (line === 0) this.round = { rest: MOVE, moved: false };
     }
   }
   /** Halfway through a line about two things, the picture goes on to the second. */
@@ -197,6 +213,14 @@ export class TourGuide {
     if (!this.page || !house || house.view !== MUSE_ROOM) return;
     if (house.open(house.novel + 1)) this.page = false;
   }
+  /** One round of Sumday, move by move, until the target is made. A puzzle that someone solved before is dealt anew. */
+  private solve(ms: number): void {
+    const { round } = this;
+    const house = this.director.stage?.house;
+    if (!round || !house || house.view !== SUMDAY_ROOM || !this.plays) return;
+    if (round.moved && house.sum.solved) this.round = null;
+    else if ((round.rest -= ms) <= 0 && house.nudge()) this.round = { rest: MOVE, moved: true };
+  }
   /** The bridge follows the words: first its plan, then the robot builds it, and with the second line it walks across to the people. */
   private cross(line: number): void {
     const about = this.director.story?.about;
@@ -214,6 +238,7 @@ export class TourGuide {
     if (!tour || !here) return;
     if (here.key === "project") this.aim();
     if (here.key === "muse") this.leaf();
+    if (here.key === "sumday") this.solve(ms);
     if (here.key === "people" && !this.director.landing) this.cross(tour.line);
     if (!this.plays || this.director.landing || tour.stop === this.last) return;
     this.stood += Math.min(ms, 1000);

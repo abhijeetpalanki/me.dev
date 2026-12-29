@@ -33,6 +33,8 @@ const LINKS: Record<string, ReactNode> = {
   speed: <SectionLink id="skills">All my skills</SectionLink>,
   tests: <SectionLink id="skills">All my skills</SectionLink>,
   muse: openProject("Muse"),
+  native: <SectionLink id="skills">All my skills</SectionLink>,
+  sumday: openProject("Sumday"),
   finish: (
     <>
       <a href={PERSON.resume} target="_blank" rel="noopener">

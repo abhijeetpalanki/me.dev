@@ -688,7 +688,7 @@ export class Director {
     house.onSay = (said) => {
       const text = this.words(said);
       if (house.view < 0 || house.view === 8) return;
-      this.set({ house: { ...this.state.house, told: text }, ...(house.showing || house.touring ? {} : { say: text }) });
+      this.set({ house: { ...this.state.house, told: text }, ...(house.showing || house.touring || this.tour.on ? {} : { say: text }) });
     };
     house.onLine = (text) => {
       if (!house.touring) this.set({ say: text });
