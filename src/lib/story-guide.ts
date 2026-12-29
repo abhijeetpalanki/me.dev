@@ -3,6 +3,7 @@ import type { About } from "@/world/about.js";
 import type { Stop } from "@/world/dust.js";
 import type { Stage } from "@/world/scene.js";
 import type { Director, Pointer } from "./director";
+import { lowTop } from "./live-state";
 
 /** Where each name stands next to its stop on the map: how far to the left, in its own widths, and how far down, in pixels. */
 const BESIDE: Record<string, readonly [number, number]> = { bridgeport: [0.04, 10], albany: [-0.96, -36], bentonville: [-1.02, -30], littlerock: [-1.02, 6], atlanta: [-0.4, 14] };
@@ -37,7 +38,7 @@ export class StoryGuide {
     };
     about.onLine = (part, line) => this.director.set({ story: { shown: this.shown, part, line, tip: about.hint } });
     about.onSay = (text, stop) => {
-      if (!this.here) return;
+      if (!this.here || this.director.tour.on) return;
       this.director.set({ hint: text ?? "", ...(text ? { say: text } : {}) });
       this.marks.forEach((m) => m.button.setAttribute("aria-pressed", String(stop >= 0 && this.stops[stop]?.at === m.stop.at)));
     };
@@ -106,7 +107,20 @@ export class StoryGuide {
   fit(): void {
     const about = this.about;
     if (!about) return;
-    const { w, h, frame, fold, menuTop, wordsBottom, wordsLeft } = this.director.room;
+    const { w, h, frame, fold, headBottom, dockTop, menuTop, cardRight, wordsBottom, wordsLeft } = this.director.room;
+    const { tour, landing } = this.director;
+    if (landing) return; // it keeps its place until the curtain hides it
+    about.upright = tour.on;
+    about.left = 0;
+    if (tour.on) {
+      // the words are on the tour's card, so the robot stands in the room that is left and holds its screen up
+      about.zone = null;
+      about.reach = 0;
+      about.left = frame === "tall" ? 0 : cardRight;
+      const top = frame === "tall" ? headBottom + 8 : frame === "low" ? lowTop(w) : 24;
+      about.free = [top / h, (h - (frame === "low" ? menuTop : dockTop) + 6) / h];
+      return;
+    }
     const side = fold && !fold.across; // half open like a book: the robot on one half, the words and the gold on the other
     const below = fold?.across ? fold.to : 0; // half open like a small laptop: the words end over the line
     const tall = frame !== "low" && !side && w / h <= 1.05;

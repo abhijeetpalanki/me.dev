@@ -4,9 +4,9 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 
 import { section as about, type SectionId } from "@/content/site";
 import { Director, type Trouble } from "@/lib/director";
-import { TOUR, TOUR_BUTTON } from "@/content/tour";
+import { TOURS, TOUR_BUTTON } from "@/content/tour";
 import { PREVIEW } from "@/lib/preview";
-import { useGoTo } from "@/lib/section";
+import { useGoTo, useTour } from "@/lib/section";
 import { giveUp3D, leaveLive, miss3D } from "@/lib/view";
 import { CrewCard } from "./CrewCard";
 import { HouseCard } from "./HouseCard";
@@ -142,7 +142,8 @@ function Words({ director }: { director: Director }) {
   const ui = useRef<HTMLDivElement>(null);
   const { section, crew, house, zoom, tour } = state;
   const near = section === "contact" && state.note.near && !tour;
-  const said = tour ? TOUR[tour.stop].lines : [];
+  const here = useTour();
+  const said = tour ? TOURS[tour.id].stops[tour.stop].lines : [];
   const close = !!zoom || (section === "skills" && crew.robot >= 0) || (section === "projects" && house.view >= 0);
 
   useEffect(() => {
@@ -164,16 +165,16 @@ function Words({ director }: { director: Director }) {
   }, [director, section, state.awake, state.told, tour]);
 
   return (
-    <div ref={ui} className="live-ui">
+    <div ref={ui} className={tour ? "live-ui touring" : "live-ui"}>
       <h1 className="sr">{sectionTitle(section)}</h1>
       {section === "home" && state.awake && !tour ? <Near director={director} told={state.told} /> : null}
       {section === "home" && state.told && !tour ? <Line told={state.told} /> : null}
       <div className="hint-row">
-        <p className="hint">{state.hint || (section === "about" ? director.words(state.story.tip) : "")}</p>
+        <p className="hint">{state.hint || (section === "about" && !tour ? director.words(state.story.tip) : "")}</p>
       </div>
       {section === "home" && !tour ? (
         <div className="home-acts">
-          <button type="button" className="button" onClick={() => director.tour.start()}>
+          <button type="button" className="button" onClick={() => director.tour.start(here)}>
             {TOUR_BUTTON}
           </button>
           {state.awake ? (
@@ -190,7 +191,7 @@ function Words({ director }: { director: Director }) {
       {section === "about" && !tour ? <Story director={director} story={state.story} /> : null}
       {section === "contact" && !tour ? <PaperForm director={director} note={state.note} /> : null}
       <p className="sr" role="status">
-        {tour ? director.words(director.calm || tour.stop === TOUR.length - 1 ? said.join(" ") : said[tour.line]) : state.say}
+        {tour ? director.words(director.calm || tour.stop === director.tour.last ? said.join(" ") : said[tour.line]) : state.say}
       </p>
     </div>
   );

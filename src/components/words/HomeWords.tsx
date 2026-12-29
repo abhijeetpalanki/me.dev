@@ -7,15 +7,18 @@ import { PROJECTS, SMALL } from "@/content/projects";
 import { CERTIFICATE, PERSON } from "@/content/site";
 import { STORY } from "@/content/story";
 import { TOLD } from "@/content/told";
-import { TOUR, TOUR_BUTTON } from "@/content/tour";
+import { TOURS, TOUR_BUTTON, type TourId } from "@/content/tour";
 import robot from "@/images/robot.webp";
 import { Page } from "./Page";
 
 const now = JOBS[JOBS.length - 1];
 const radar = PROJECTS.find((p) => p.name === "Sponsor Radar");
-/** Where each stop of the tour leads. */
+/** Where each stop of a tour leads. */
 const LINKS: Record<string, ReactNode> = {
   job: <SectionLink id="jobs">All my jobs</SectionLink>,
+  frond: <SectionLink id="jobs">All my jobs</SectionLink>,
+  catalog: <SectionLink id="skills">All my skills</SectionLink>,
+  people: <SectionLink id="about">More about me</SectionLink>,
   skills: <SectionLink id="skills">All my skills</SectionLink>,
   project: (
     <>
@@ -35,17 +38,18 @@ const LINKS: Record<string, ReactNode> = {
   ),
 };
 
-export function HomeWords() {
+export function HomeWords({ tour = "main" }: { tour?: TourId }) {
+  const [start, ...stops] = TOURS[tour].stops;
   return (
     <Page id="home" title={`${PERSON.name}, ${PERSON.role}`} lead={STORY[0].lines[1]}>
       <div className="intro">
         <div>
           <p>{STORY[0].lines[2]}</p>
-          <details className="tour-words">
+          <details className="tour-words" data-tour={tour}>
             <summary className="button">{TOUR_BUTTON}</summary>
-            <p className="tour-lead">{TOUR[0].lines[0]}</p>
+            <p className="tour-lead">{start.lines[0]}</p>
             <ol>
-              {TOUR.slice(1).map(({ key, title, lines, plain }) => (
+              {stops.map(({ key, title, lines, plain }) => (
                 <li key={key}>
                   <h2>{title}</h2>
                   {(plain ?? lines).map((line) => (

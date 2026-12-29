@@ -53,7 +53,7 @@ export const startCounting = (): (() => void) | undefined => {
     if (e.target instanceof Element && e.target.closest('a[href$="resume.pdf"]')) news.resume++;
   };
   const opened = (e: Event) => {
-    if (e.target instanceof HTMLDetailsElement && e.target.open && e.target.matches(".tour-words")) (news.tours.main ??= {}).read = 1;
+    if (e.target instanceof HTMLDetailsElement && e.target.open && e.target.matches(".tour-words")) (news.tours[e.target.dataset.tour ?? "main"] ??= {}).read = 1;
   };
   countVisit();
   document.addEventListener("visibilitychange", seen);

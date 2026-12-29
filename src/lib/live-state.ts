@@ -1,6 +1,7 @@
 import type { SectionId } from "@/content/site";
 import type { CrewSkill, Workplace } from "@/content/skills";
 import type { Told } from "@/content/told";
+import type { TourId } from "@/content/tour";
 import type { BodyPart } from "@/world/scene.js";
 
 /** What the words and buttons around the 3D need to know. The director changes it, React shows it. */
@@ -21,7 +22,7 @@ export interface LiveState {
   /** card: beside the picture instead of on the paper. small: the paper has no room for everything at once. near: it fills a small screen, to write on. */
   note: { shown: boolean; mode: "compact" | "write" | "thanks"; card: boolean; small: boolean; near: boolean };
   /** The one-minute tour: which stop, and which of its lines. null while nobody takes it. */
-  tour: { stop: number; line: number; paused: boolean } | null;
+  tour: { id: TourId; stop: number; line: number; paused: boolean } | null;
   /** For a screen reader: what just happened in the picture. */
   say: string;
 }

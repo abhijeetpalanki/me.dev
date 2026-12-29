@@ -5,7 +5,6 @@ import { PROJECTS, RADAR, SMALL, STEPS_BUILT } from "@/content/projects";
 import { CREW, MEDAL, skillsAt, type CrewSkill, type Workplace } from "@/content/skills";
 import { STORY } from "@/content/story";
 import { TOLD, type Told } from "@/content/told";
-import { TOUR } from "@/content/tour";
 import type { Stop } from "@/world/dust.js";
 import type { BodyPart, Shape, Stage } from "@/world/scene.js";
 import { Input } from "./input";
@@ -100,7 +99,7 @@ export class Director {
   private stopNames: readonly Stop[] = [];
   private names: readonly HTMLElement[] = [];
   private form: HTMLFormElement | null = null;
-  private pending: { id: SectionId; at: { x: number; y: number }; frames: number } | null = null;
+  private pending: { id: SectionId; at: { x: number; y: number }; part: number; frames: number } | null = null;
   private frameId = 0;
   private lastFrame = 0;
   private livelyUntil = 0;
@@ -523,14 +522,18 @@ export class Director {
     this.jump(id, null);
     this.options.goTo(id);
   }
+  /** The tour left About to the visitor. Behind the curtain the robot takes the place it has there without the tour. */
+  settle(part: number): void {
+    this.jump("about", null, part);
+  }
   /** A section was asked for, and its picture is not there yet. */
   get landing(): boolean {
     return !!this.pending;
   }
   /** The words answer at once. The picture follows in the next frames. */
-  private jump(id: SectionId, at: { x: number; y: number } | null): void {
+  private jump(id: SectionId, at: { x: number; y: number } | null, part = this.tour.part): void {
     const { w, h } = this.room;
-    this.pending = { id, at: at ?? { x: w / 2, y: h }, frames: 0 };
+    this.pending = { id, at: at ?? { x: w / 2, y: h }, part, frames: 0 };
     this.show(id);
     this.stir();
     this.hurry?.();
@@ -543,7 +546,7 @@ export class Director {
     const jump = this.pending;
     if (!stage || !jump) return;
     this.pending = null;
-    const { id, at } = jump;
+    const { id, at, part } = jump;
     const shape = SHAPE[id];
     stage.hold();
     const fromHome = stage.goal === "robot" && !this.story?.busy && !this.note?.contact?.on && !stage.openGoal && !stage.zoom;
@@ -555,11 +558,11 @@ export class Director {
       stage.curtain.take(at.x, at.y);
       this.story?.drop();
       this.note?.drop();
-      // the tour goes straight to the top step, where the cape comes
-      const job = id === "jobs" && this.tour.on ? JOBS.length - 1 : 0;
+      // the tour goes straight to the step it talks about
+      const job = id === "jobs" ? this.tour.job : 0;
       stage.arrive(shape, job);
       if (job) this.set({ job });
-      if (id === "about") this.story?.arrive(0);
+      if (id === "about") this.story?.arrive(part);
       if (id === "contact") this.note?.arrive();
     }
     if (this.tour.on) this.tour.show();
@@ -726,7 +729,7 @@ export class Director {
   }
   private hint(stage: Stage, awake: boolean): string {
     const { tour } = this.state;
-    if (tour) return tour.stop === TOUR.length - 1 ? "" : this.calm ? "Tap the picture for the next stop" : "Tap the picture for the next line";
+    if (tour) return tour.stop === this.tour.last ? "" : this.calm ? "Tap the picture for the next stop" : "Tap the picture for the next line";
     switch (this.state.section) {
       case "about":
       case "contact":

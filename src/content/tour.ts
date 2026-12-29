@@ -1,31 +1,50 @@
 import type { SectionId } from "./site.ts";
 
-/** The one-minute tour: the robot leads a visitor through four stops. */
+/** A stop of a tour: where the robot stands, and what it says there. */
 export interface TourStop {
-  key: "start" | "job" | "skills" | "project" | "finish";
+  /** What the robot shows there. lib/tour-guide.ts knows how. */
+  key: "start" | "job" | "skills" | "project" | "finish" | "frond" | "catalog" | "people";
   /** Where in the 3D view it is told. */
   section: SectionId;
   title: string;
   lines: readonly string[];
   /** The same for the simple view, where there is no robot to point at. Without it, the lines are the same. */
   plain?: readonly string[];
+  /** In Jobs: the year of the step it stands on. */
+  year?: string;
+  /** How much longer each line stands, in milliseconds, where the picture needs time to finish. */
+  more?: readonly number[];
+}
+export interface TourPlan {
+  /** The address that opens Home with this tour behind its button. */
+  path: string;
+  stops: readonly TourStop[];
 }
 export const TOUR_NAME = "One-minute tour";
 export const TOUR_BUTTON = "Take the one-minute tour";
-export const TOUR: readonly TourStop[] = [
+
+const FINISH: TourStop = {
+  key: "finish",
+  section: "contact",
+  title: "Finish",
+  lines: ["My resume is one tap away, or write to me on this paper.", "You can also look around on your own."],
+  plain: ["My resume is one tap away, or write to me."],
+};
+const MAIN: readonly TourStop[] = [
   { key: "start", section: "home", title: TOUR_NAME, lines: ["Here’s my work in one minute."] },
   {
     key: "job",
     section: "jobs",
     title: "Best job",
+    year: "2026",
     lines: ["I’m the only onshore tech lead at Tropical Smoothie Cafe, leading 12 offshore engineers.", "We build the web, app and kiosk ordering for nearly 1,800 cafes."],
   },
   {
     key: "skills",
     section: "skills",
     title: "Skills",
-    lines: ["Each robot in this crew looks after one kind of work.", "I’ve used TypeScript at every job since 2017, and React since 2018.", "I’m a Claude Certified Architect, and I built an AI plugin that helps my team review code."],
-    plain: ["I’ve used TypeScript at every job since 2017, and React since 2018.", "I’m a Claude Certified Architect, and I built an AI plugin that helps my team review code."],
+    lines: ["Each robot in this crew looks after one kind of work.", "I’ve used TypeScript at every job since 2017, and React since 2018.", "I’m a Claude Certified Architect, and I built an AI plugin my team uses from code to deployment."],
+    plain: ["I’ve used TypeScript at every job since 2017, and React since 2018.", "I’m a Claude Certified Architect, and I built an AI plugin my team uses from code to deployment."],
   },
   {
     key: "project",
@@ -33,15 +52,44 @@ export const TOUR: readonly TourStop[] = [
     title: "Best project",
     lines: ["This is Sponsor Radar, one of my 28 finished projects.", "It shows which companies hiring frontend engineers really sponsor visas.", "It checks 56 job boards every night, so you never wait for them."],
   },
-  {
-    key: "finish",
-    section: "contact",
-    title: "Finish",
-    lines: ["My resume is one tap away, or write to me on this paper.", "You can also look around on your own."],
-    plain: ["My resume is one tap away, or write to me."],
-  },
+  FINISH,
 ];
-/** The stops with a number. The first line on Home only opens the tour. */
-export const STOPS = TOUR.length - 1;
+const BUILD: readonly TourStop[] = [
+  { key: "start", section: "home", title: TOUR_NAME, lines: ["Here’s how I build with AI, in one minute."] },
+  {
+    key: "frond",
+    section: "jobs",
+    title: "Frond",
+    year: "2026",
+    lines: ["At Tropical Smoothie Cafe I built Frond, a Claude Code plugin that covers the work from code to deployment.", "My team uses it for stories, bugs, escaped defects and accessibility fixes."],
+  },
+  {
+    key: "catalog",
+    section: "jobs",
+    title: "Catalog tool",
+    year: "2024",
+    lines: ["At Sam’s Club I built a product catalog tool with OpenAI and Pinecone.", "I’m also a Claude Certified Architect."],
+  },
+  {
+    key: "people",
+    section: "about",
+    title: "People",
+    lines: ["I like designing the answer and building it myself.", "And I like doing it right beside the people who have the problem."],
+    more: [2600, 2200], // the bridge is built while the first line stands, and crossed with the second
+  },
+  FINISH,
+];
+/** The tours. Each takes about a minute, starts on Home and ends at the resume and Contact. */
+export const TOURS = {
+  main: { path: "/", stops: MAIN },
+  build: { path: "/tour/build", stops: BUILD },
+} as const satisfies Record<string, TourPlan>;
+export type TourId = keyof typeof TOURS;
+
+/** The tour at an address, or null where there is none of its own. */
+export const tourAt = (path: string): TourId | null => {
+  const clean = path.replace(/\.html$/, "").replace(/\/+$/, "");
+  return (Object.keys(TOURS) as TourId[]).find((id) => id !== "main" && TOURS[id].path === clean) ?? null;
+};
 /** How long a line stands, in milliseconds: three words a second, a breath after it, and a moment more where the picture changes. */
-export const holdOf = (stop: number, line: number): number => 900 + TOUR[stop].lines[line].split(" ").length * 333 + (line === 0 ? 1200 : 0);
+export const holdOf = ({ lines, more }: TourStop, line: number): number => 900 + lines[line].split(" ").length * 333 + (line === 0 ? 1200 : 0) + (more?.[line] ?? 0);

@@ -36,7 +36,7 @@ export const CREW: readonly CrewMember[] = [
     { name: "C#", at: ["2017", "2018", "2020"], text: "Single sign-on for two Arkansas Department of Education apps." }],
     also: ["Web API", "ASP.NET MVC", "GraphQL", "event-driven systems", "Kafka", "Redis", "WebSockets", "push notifications", "single sign-on", "Snowflake", "MongoDB", "Python"] },
   { name: "AI", kind: "AI", trait: "A daydreamer. It draws every gold line at once", big: [
-    { name: "Claude Code", at: ["2026"], text: "Built Frond, a plugin that helps the team review its code." },
+    { name: "Claude Code", at: ["2026"], text: "Built Frond, a plugin the team uses from code to deployment." },
     { name: "MCP", at: ["2026"], text: "" },
     { name: "OpenAI APIs", at: ["2024"], text: "A generative AI catalog tool and personalization at Sam's Club." }],
     also: ["GitHub Copilot", "Pinecone", "embeddings"] },

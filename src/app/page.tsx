@@ -6,7 +6,7 @@ import { JobsWords } from "@/components/words/JobsWords";
 import { ProjectsWords } from "@/components/words/ProjectsWords";
 import { SkillsWords } from "@/components/words/SkillsWords";
 import { metadataFor } from "@/lib/metadata";
-import { PREVIEW } from "@/lib/preview";
+import { PREVIEW, PREVIEW_TOUR } from "@/lib/preview";
 import { pageData } from "@/lib/structured";
 
 export const metadata = metadataFor("home");
@@ -15,7 +15,7 @@ export default function HomePage() {
   return (
     <>
       <JsonLd data={pageData("home")} />
-      <HomeWords />
+      <HomeWords tour={PREVIEW_TOUR ?? "main"} />
       {PREVIEW ? (
         <>
           <JobsWords />

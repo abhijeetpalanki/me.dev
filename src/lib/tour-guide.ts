@@ -1,12 +1,17 @@
+import { JOBS } from "@/content/jobs";
 import { PROJECTS } from "@/content/projects";
 import { MEDAL, SKILLS } from "@/content/skills";
-import { holdOf, TOUR } from "@/content/tour";
+import { STORY } from "@/content/story";
+import { holdOf, TOURS, type TourId, type TourStop } from "@/content/tour";
 import { countTour } from "./counts";
 import type { Director, Pointer } from "./director";
 import { setPaused } from "./motion";
 
-const LAST = TOUR.length - 1;
 const RADAR_ROOM = PROJECTS.findIndex((p) => p.name === "Sponsor Radar");
+/** "What I want next" in About: the bridge. */
+const BRIDGE = STORY.findIndex((p) => p.key === "next");
+/** The plan stands there in gold for this long before the robot builds it, in seconds. */
+const PLAN = 1.7;
 const skill = (name: string) => SKILLS.find((s) => s.name === name) ?? SKILLS[0];
 
 /**
@@ -35,14 +40,34 @@ export class TourGuide {
     return !!tour && !tour.paused && !this.director.calm && !this.director.held;
   }
 
-  start(): void {
-    countTour("started");
+  private get stops(): readonly TourStop[] {
+    return TOURS[this.director.state.tour?.id ?? "main"].stops;
+  }
+  /** The last stop: the resume and the paper. Nothing goes on by itself from there. */
+  get last(): number {
+    return this.stops.length - 1;
+  }
+  /** The stop it is at. */
+  get here(): TourStop | null {
+    const { tour } = this.director.state;
+    return tour ? this.stops[tour.stop] : null;
+  }
+  /** The step in Jobs that the stop is told on. Elsewhere 0, the ground. */
+  get job(): number {
+    return Math.max(0, JOBS.findIndex((j) => j.year === this.here?.year));
+  }
+
+  start(id: TourId = "main"): void {
+    countTour("started", id);
+    this.director.set({ tour: { id, stop: 0, line: 0, paused: false } });
     this.to(0, 0);
   }
   /** Ends it where it is. The buttons and words of that section come back. */
   end(): void {
     if (!this.on) return;
+    const about = this.part;
     this.director.set({ tour: null });
+    if (about) this.director.settle(about);
     this.director.stir();
     this.director.refresh();
   }
@@ -56,7 +81,7 @@ export class TourGuide {
   }
   nextStop(): void {
     const { tour } = this.director.state;
-    if (tour && tour.stop < LAST) this.to(tour.stop + 1, 0);
+    if (tour && tour.stop < this.last) this.to(tour.stop + 1, 0);
   }
   /** The next line, or the one before. */
   along(step: number): void {
@@ -64,10 +89,10 @@ export class TourGuide {
     if (!tour) return;
     const { stop, line } = tour;
     // on the last stop, and for someone who asked for less motion, all lines stand there together
-    const single = stop === LAST || this.director.calm;
+    const single = stop === this.last || this.director.calm;
     if (step > 0) {
-      if (!single && line < TOUR[stop].lines.length - 1) this.to(stop, line + 1);
-      else if (stop < LAST) this.to(stop + 1, 0);
+      if (!single && line < this.stops[stop].lines.length - 1) this.to(stop, line + 1);
+      else if (stop < this.last) this.to(stop + 1, 0);
     } else if (!single && line > 0) this.to(stop, line - 1);
     else if (stop > 0) this.to(stop - 1, 0);
   }
@@ -84,13 +109,15 @@ export class TourGuide {
 
   private to(stop: number, line: number): void {
     const { director } = this;
-    const paused = director.state.tour?.paused ?? false;
-    if (stop === LAST && director.state.tour?.stop !== LAST) countTour("finished");
+    const { tour } = director.state;
+    if (!tour) return;
+    if (stop === this.last && tour.stop !== stop) countTour("finished", tour.id);
     this.stood = 0;
     this.turned = false;
     this.company = -1;
-    director.set({ tour: { stop, line, paused } });
-    if (TOUR[stop].section !== director.state.section) director.tourTo(TOUR[stop].section); // its picture lands a moment later
+    director.set({ tour: { ...tour, stop, line } });
+    const { section } = this.stops[stop];
+    if (section !== director.state.section) director.tourTo(section); // its picture lands a moment later
     else if (!director.landing) this.show();
     director.stir();
     director.refresh();
@@ -101,7 +128,7 @@ export class TourGuide {
     const { tour } = state;
     if (!stage || !tour) return;
     const { stop, line } = tour;
-    switch (TOUR[stop].key) {
+    switch (this.stops[stop].key) {
       case "start":
         if (stage.goal === "logo") stage.start();
         else if (this.director.robotIsFree() && !calm) stage.gesture({ L: "wave" }, 2.6);
@@ -111,6 +138,12 @@ export class TourGuide {
           if (stage.crew.pick >= 0) stage.choose(-1);
         } else if (line === 1) stage.choose(skill("TypeScript").robot, skill("TypeScript"));
         else stage.choose(MEDAL.robot, MEDAL);
+        break;
+      case "frond":
+      case "catalog":
+        if (stage.job !== this.job) stage.climb(this.job);
+        stage.linger = 0; // it stays with the visitor, and looks at no other step
+        if (line > 0) stage.feel("proud", 2.4);
         break;
       case "project":
         if (stage.house.view !== RADAR_ROOM) stage.visit(RADAR_ROOM);
@@ -124,8 +157,9 @@ export class TourGuide {
     this.turned = true;
     if (!stage || !state.tour) return;
     const { stop, line } = state.tour;
-    if (TOUR[stop].key === "project" && line > 0) this.company = line * 2 + 1;
-    if (TOUR[stop].key !== "skills" || line === 0) return;
+    const { key } = this.stops[stop];
+    if (key === "project" && line > 0) this.company = line * 2 + 1;
+    if (key !== "skills" || line === 0) return;
     const next = skill(line === 1 ? "React" : "Claude Code");
     stage.choose(next.robot, next);
   }
@@ -136,12 +170,26 @@ export class TourGuide {
     house.ask(this.company);
     this.company = -1;
   }
+  /** The bridge follows the words: first its plan, then the robot builds it, and with the second line it walks across to the people. */
+  private cross(line: number): void {
+    const about = this.director.story?.about;
+    if (!about?.ready || about.part !== BRIDGE || this.director.calm) return;
+    if (about.line < line + 1 && (about.line > 0 || about.clock > PLAN)) about.read(about.line + 1);
+    else if (about.line > line + 1) about.read(line + 1);
+  }
+  /** The part of About that a stop of the tour opens. */
+  get part(): number {
+    return this.here?.key === "people" ? BRIDGE : 0;
+  }
   step(ms: number): void {
     const { tour } = this.director.state;
-    if (tour && TOUR[tour.stop].key === "project") this.aim();
-    if (!tour || !this.plays || this.director.landing || tour.stop === LAST) return;
+    const { here } = this;
+    if (!tour || !here) return;
+    if (here.key === "project") this.aim();
+    if (here.key === "people" && !this.director.landing) this.cross(tour.line);
+    if (!this.plays || this.director.landing || tour.stop === this.last) return;
     this.stood += Math.min(ms, 1000);
-    const hold = holdOf(tour.stop, tour.line);
+    const hold = holdOf(here, tour.line);
     if (this.stood > hold) this.along(1);
     else if (!this.turned && this.stood > hold * 0.55) this.turn();
   }
@@ -167,7 +215,7 @@ export class TourGuide {
   /** On the last stop the paper is there to be written on, so a tap on it does what its words say. */
   private onPaper(p: Pointer): boolean {
     const contact = this.director.note?.contact;
-    if (this.director.state.tour?.stop !== LAST || !contact?.ready) return false;
+    if (this.director.state.tour?.stop !== this.last || !contact?.ready) return false;
     const r = contact.rect();
     return p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h;
   }

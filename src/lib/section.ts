@@ -4,7 +4,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 
 import { isSection, SECTIONS, section, sectionOf, type SectionId } from "@/content/site";
-import { PREVIEW } from "./preview";
+import { tourAt, type TourId } from "@/content/tour";
+import { PREVIEW, PREVIEW_TOUR } from "./preview";
 
 const fromHash = (): SectionId => SECTIONS.find((s) => s.id === location.hash.slice(1))?.id ?? "home";
 const onHash = (tell: () => void) => {
@@ -56,7 +57,13 @@ export function useSection(): SectionId {
 export function useLost(): boolean {
   const path = usePathname();
   const asked = useSyncExternalStore(onWanted, () => wanted, nobody);
-  return !PREVIEW && !asked && !isSection(path);
+  return !PREVIEW && !asked && !isSection(path) && !tourAt(path);
+}
+
+/** The tour that the button on Home starts: the one in the address, or else the main one. */
+export function useTour(): TourId {
+  const path = usePathname();
+  return (PREVIEW ? PREVIEW_TOUR : tourAt(path)) ?? "main";
 }
 
 /** Goes to a section, as a new step for the Back button. */

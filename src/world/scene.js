@@ -627,7 +627,7 @@ export class Stage {
     if (up) {
       this.jobAge += dt; if (this.job === 0 && this.jobAge > 2.6 && this.jobAge < 9) this.climb(1); // the first climb starts by itself
       const flying = this.dressing, waits = flying && this.rise === 1; this.shift.rush = waits && w.at >= 0 && this.job !== w.at ? 2.2 : 1; // it puts its armor on standing still, faster when someone is in a hurry
-      if (this.rise === 1 && !(flying && w.at >= 0)) w.to(this.job); this.capeOn = w.at === STEPS.length - 1 && this.job === w.at && this.worn === w.at && this.suit.level === w.at && !this.shift.moving && !this.suit.moving && !this.patAt && !this.cheerAt; const at = w.at;
+      if (this.rise === 1 && !(flying && w.at >= 0)) w.to(this.job); { const top = w.at === STEPS.length - 1 && this.job === w.at && this.worn === w.at && this.suit.level === w.at && !this.shift.moving && !this.suit.moving && !this.patAt && !this.cheerAt; this.landed = w.still ? (this.landed ?? 0) + dt : 0; this.capeOn = top && this.landed > 0.8; } /* the cape waits until its chest is upright again */ const at = w.at;
       if (at >= 0) { if (at > 0 && this.worn < at) { if (this.worn < at - 1) this.worn = at - 1; if (A.play[at] === 0) { this.feel("curious", 1.7); this.gesture({ R: "point" }, 1.5, { target: [0.75, 0.6, 1.7] }); } A.play[at] = Math.min(1, A.play[at] + dt / 1.7); if (A.play[at] === 1) { this.actAge += dt; if (this.actAge > 0.25) { this.worn = at; this.actAge = 0; this.patAt = this.time + 1.25; this.patFor = at; } } } }
       else this.actAge = 0;
       if (at === this.job && at < this.worn && w.still) this.worn = at; for (let i = 1; i < A.play.length; i++) if (i > this.worn && i !== at) A.play[i] = Math.max(0, A.play[i] - dt * 1.5);

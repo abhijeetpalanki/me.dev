@@ -12,6 +12,8 @@ export class About {
   readonly ready: boolean;
   readonly part: number;
   readonly line: number;
+  /** How long the line has been told, in seconds. */
+  readonly clock: number;
   readonly hint: string;
   readonly turning: boolean;
   readonly dust: { travel: number; travelGoal: number; settled: boolean };
@@ -22,6 +24,10 @@ export class About {
   then: (() => void) | null;
   /** The parts of the height that words and buttons take, top and bottom. */
   free: [number, number];
+  /** Something else covers this much of the left side, in pixels. The robot and the gold take what is right of it. */
+  left: number;
+  /** It stands and holds its screen, also in a wide window. */
+  upright: boolean;
   /** Wide: the robot's hand stays left of this, in pixels. 0: nothing in its way. */
   reach: number;
   /** The box the gold may use on a wide screen, in pixels. */
@@ -35,6 +41,8 @@ export class About {
   close(then: () => void): void;
   leaveStage(): void;
   enter(part: number): void;
+  /** Tells one line of the part it is in. */
+  read(line: number): void;
   stop(stop: number): void;
   react(name: string): string;
   tap(x: number, y: number): string;

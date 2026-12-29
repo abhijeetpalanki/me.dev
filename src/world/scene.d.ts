@@ -154,6 +154,10 @@ export class Stage {
   choose(robot: number, skill?: CrewSkill | null): void;
   gather(place: Workplace | null): void;
   visit(view: number, drawer?: number): void;
+  /** How long it has stood on a step with nothing to do, in seconds. */
+  linger: number;
+  /** A face for a while: "proud", "joyful" and so on. */
+  feel(name: string, seconds?: number): void;
   closer(part: BodyPart | null): void;
   toOpen(open: boolean): void;
   /** Starts what the robot does for one of its parts. Asked for again, it does more of it. */

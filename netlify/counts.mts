@@ -18,7 +18,7 @@ export interface Day {
 type Month = Record<string, Day>;
 
 /** The tours there are. A name that isn't here is left out, so nobody can fill the file with their own words. */
-export const TOURS = ["main"];
+export const TOURS = ["main", "build"];
 const ZONE = "America/New_York";
 const TRIES = 12;
 

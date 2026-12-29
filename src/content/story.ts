@@ -11,7 +11,7 @@ export const STORY: readonly StoryPart[] = [
     lines: [
       "I’m Abhijeet Palanki, a frontend tech lead near Atlanta.",
       "I work at Tropical Smoothie Cafe, where my team builds the ordering for nearly 1,800 cafes.",
-      "I lead teams, I still write code, and I build AI tools that help us review it.",
+      "I lead teams, I still write code, and I build AI tools that help us ship it.",
     ],
   },
   {
