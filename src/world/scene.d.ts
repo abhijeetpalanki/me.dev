@@ -55,6 +55,10 @@ export interface House {
   ask(bar: number): void;
   /** The board with the first hint of this room isn't needed. */
   known(room: number): void;
+  /** The novel that the big book is open at. */
+  readonly novel: number;
+  /** Turns the big book to a novel. False while the robot can't: it isn't there yet, or a page is still turning. */
+  open(novel: number): boolean;
   press(key: number): boolean;
   hitPad(pad: number): void;
   stamp(): void;

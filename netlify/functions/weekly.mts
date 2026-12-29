@@ -1,6 +1,6 @@
 import { add, allDays, dateOf, emptyDay, type Day } from "../counts.mts";
 
-const NAMES: Record<string, string> = { main: "One-minute tour", build: "Build tour" };
+const NAMES: Record<string, string> = { main: "One-minute tour", build: "Build tour", web: "Web tour" };
 const DAY = 86_400_000;
 const pretty = (date: string, year = false): string => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", ...(year && { year: "numeric" }) }).format(new Date(`${date}T00:00:00Z`));
 const sum = (days: [string, Day][]): Day => days.reduce((all, [, day]) => add(all, day), emptyDay());

@@ -12,7 +12,15 @@ import robot from "@/images/robot.webp";
 import { Page } from "./Page";
 
 const now = JOBS[JOBS.length - 1];
-const radar = PROJECTS.find((p) => p.name === "Sponsor Radar");
+const openProject = (name: string) => (
+  <>
+    <a href={PROJECTS.find((p) => p.name === name)?.open} target="_blank" rel="noopener">
+      Open {name}
+      <span className="sr"> (opens in a new tab)</span>
+    </a>
+    <SectionLink id="projects">All my projects</SectionLink>
+  </>
+);
 /** Where each stop of a tour leads. */
 const LINKS: Record<string, ReactNode> = {
   job: <SectionLink id="jobs">All my jobs</SectionLink>,
@@ -20,14 +28,11 @@ const LINKS: Record<string, ReactNode> = {
   catalog: <SectionLink id="skills">All my skills</SectionLink>,
   people: <SectionLink id="about">More about me</SectionLink>,
   skills: <SectionLink id="skills">All my skills</SectionLink>,
-  project: (
-    <>
-      <a href={radar?.open} target="_blank" rel="noopener">
-        Open Sponsor Radar<span className="sr"> (opens in a new tab)</span>
-      </a>
-      <SectionLink id="projects">All my projects</SectionLink>
-    </>
-  ),
+  project: openProject("Sponsor Radar"),
+  ordering: <SectionLink id="jobs">All my jobs</SectionLink>,
+  speed: <SectionLink id="skills">All my skills</SectionLink>,
+  tests: <SectionLink id="skills">All my skills</SectionLink>,
+  muse: openProject("Muse"),
   finish: (
     <>
       <a href={PERSON.resume} target="_blank" rel="noopener">

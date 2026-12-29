@@ -3,7 +3,7 @@ import type { SectionId } from "./site.ts";
 /** A stop of a tour: where the robot stands, and what it says there. */
 export interface TourStop {
   /** What the robot shows there. lib/tour-guide.ts knows how. */
-  key: "start" | "job" | "skills" | "project" | "finish" | "frond" | "catalog" | "people";
+  key: "start" | "job" | "skills" | "project" | "finish" | "frond" | "catalog" | "people" | "ordering" | "speed" | "tests" | "muse";
   /** Where in the 3D view it is told. */
   section: SectionId;
   title: string;
@@ -12,6 +12,8 @@ export interface TourStop {
   plain?: readonly string[];
   /** In Jobs: the year of the step it stands on. */
   year?: string;
+  /** In Skills: the skill that each line shows, on the robot that looks after it. */
+  signs?: readonly string[];
   /** How much longer each line stands, in milliseconds, where the picture needs time to finish. */
   more?: readonly number[];
 }
@@ -79,12 +81,47 @@ const BUILD: readonly TourStop[] = [
   },
   FINISH,
 ];
+const WEB: readonly TourStop[] = [
+  { key: "start", section: "home", title: TOUR_NAME, lines: ["Here’s my frontend work, in one minute."] },
+  {
+    key: "ordering",
+    section: "jobs",
+    title: "Ordering",
+    year: "2026",
+    lines: ["At Tropical Smoothie Cafe I lead the ordering experience, from menu to checkout.", "One TypeScript core runs behind both web and mobile ordering.", "I’m also the team’s top code contributor."],
+  },
+  {
+    key: "speed",
+    section: "skills",
+    title: "Speed",
+    lines: ["At Sam’s Club I made React screens faster for more than a million people a day.", "At Tyler Technologies I moved portals to Next.js, so pages showed their first content 25% faster."],
+    signs: ["React", "Next.js"],
+  },
+  {
+    key: "tests",
+    section: "skills",
+    title: "Tests",
+    lines: ["At Sam’s Club I cut regression test time by 40%.", "At Tropical Smoothie Cafe, changed code ships only with full test coverage."],
+    signs: ["Playwright", "Jest"],
+  },
+  {
+    key: "muse",
+    section: "projects",
+    title: "Muse",
+    lines: ["I built Muse in Next.js for the 14 novels I’ve written.", "A 3D scene beside the text changes with the paragraph you’re reading."],
+  },
+  FINISH,
+];
 /** The tours. Each takes about a minute, starts on Home and ends at the resume and Contact. */
 export const TOURS = {
   main: { path: "/", stops: MAIN },
   build: { path: "/tour/build", stops: BUILD },
+  web: { path: "/tour/web", stops: WEB },
 } as const satisfies Record<string, TourPlan>;
 export type TourId = keyof typeof TOURS;
+
+/** The skills that a tour shows by name on a robot's chest. */
+export const SIGNS: readonly string[] = Object.values(TOURS).flatMap(({ stops }) => (stops as readonly TourStop[]).flatMap(({ signs }) => signs ?? []));
 
 /** The tour at an address, or null where there is none of its own. */
 export const tourAt = (path: string): TourId | null => {

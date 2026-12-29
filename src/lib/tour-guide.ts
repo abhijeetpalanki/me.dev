@@ -7,7 +7,9 @@ import { countTour } from "./counts";
 import type { Director, Pointer } from "./director";
 import { setPaused } from "./motion";
 
-const RADAR_ROOM = PROJECTS.findIndex((p) => p.name === "Sponsor Radar");
+const roomOf = (name: string) => PROJECTS.findIndex((p) => p.name === name);
+const RADAR_ROOM = roomOf("Sponsor Radar");
+const MUSE_ROOM = roomOf("Muse");
 /** "What I want next" in About: the bridge. */
 const BRIDGE = STORY.findIndex((p) => p.key === "next");
 /** The plan stands there in gold for this long before the robot builds it, in seconds. */
@@ -25,6 +27,8 @@ export class TourGuide {
   private turned = false;
   /** The company the dish turns to next, or -1. */
   private company = -1;
+  /** The robot turns a page of the big book as soon as it stands there. */
+  private page = false;
   private down: Pointer | null = null;
   private wheelSum = 0;
   private wheelAt = 0;
@@ -66,8 +70,10 @@ export class TourGuide {
   end(): void {
     if (!this.on) return;
     const about = this.part;
+    const shown = this.here?.signs?.[this.director.state.tour?.line ?? 0];
     this.director.set({ tour: null });
     if (about) this.director.settle(about);
+    if (shown) this.director.stage?.choose(skill(shown).robot, skill(shown)); // the sign says again where it was used
     this.director.stir();
     this.director.refresh();
   }
@@ -115,6 +121,7 @@ export class TourGuide {
     this.stood = 0;
     this.turned = false;
     this.company = -1;
+    this.page = false;
     director.set({ tour: { ...tour, stop, line } });
     const { section } = this.stops[stop];
     if (section !== director.state.section) director.tourTo(section); // its picture lands a moment later
@@ -128,7 +135,8 @@ export class TourGuide {
     const { tour } = state;
     if (!stage || !tour) return;
     const { stop, line } = tour;
-    switch (this.stops[stop].key) {
+    const { key, signs } = this.stops[stop];
+    switch (key) {
       case "start":
         if (stage.goal === "logo") stage.start();
         else if (this.director.robotIsFree() && !calm) stage.gesture({ L: "wave" }, 2.6);
@@ -139,8 +147,15 @@ export class TourGuide {
         } else if (line === 1) stage.choose(skill("TypeScript").robot, skill("TypeScript"));
         else stage.choose(MEDAL.robot, MEDAL);
         break;
+      case "speed":
+      case "tests": {
+        const shown = skill(signs?.[line] ?? "");
+        stage.choose(shown.robot, { ...shown, signs: [shown.name] }); // the words say where, so the sign says what
+        break;
+      }
       case "frond":
       case "catalog":
+      case "ordering":
         if (stage.job !== this.job) stage.climb(this.job);
         stage.linger = 0; // it stays with the visitor, and looks at no other step
         if (line > 0) stage.feel("proud", 2.4);
@@ -149,6 +164,11 @@ export class TourGuide {
         if (stage.house.view !== RADAR_ROOM) stage.visit(RADAR_ROOM);
         stage.house.known(RADAR_ROOM); // the board there would ask for a tap on a bar
         this.company = line * 2;
+        break;
+      case "muse":
+        if (stage.house.view !== MUSE_ROOM) stage.visit(MUSE_ROOM);
+        stage.house.known(MUSE_ROOM); // the robot would turn the pages by itself, and ask for a tap
+        this.page = line > 0;
     }
   }
   /** Halfway through a line about two things, the picture goes on to the second. */
@@ -159,6 +179,7 @@ export class TourGuide {
     const { stop, line } = state.tour;
     const { key } = this.stops[stop];
     if (key === "project" && line > 0) this.company = line * 2 + 1;
+    if (key === "muse") this.page = true;
     if (key !== "skills" || line === 0) return;
     const next = skill(line === 1 ? "React" : "Claude Code");
     stage.choose(next.robot, next);
@@ -169,6 +190,12 @@ export class TourGuide {
     if (this.company < 0 || !house || house.view !== RADAR_ROOM || house.bot.where !== RADAR_ROOM || house.bot.fly) return;
     house.ask(this.company);
     this.company = -1;
+  }
+  /** The next novel, once the robot stands at the book and no page is on its way. */
+  private leaf(): void {
+    const house = this.director.stage?.house;
+    if (!this.page || !house || house.view !== MUSE_ROOM) return;
+    if (house.open(house.novel + 1)) this.page = false;
   }
   /** The bridge follows the words: first its plan, then the robot builds it, and with the second line it walks across to the people. */
   private cross(line: number): void {
@@ -186,6 +213,7 @@ export class TourGuide {
     const { here } = this;
     if (!tour || !here) return;
     if (here.key === "project") this.aim();
+    if (here.key === "muse") this.leaf();
     if (here.key === "people" && !this.director.landing) this.cross(tour.line);
     if (!this.plays || this.director.landing || tour.stop === this.last) return;
     this.stood += Math.min(ms, 1000);
