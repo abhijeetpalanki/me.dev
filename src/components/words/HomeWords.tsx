@@ -1,4 +1,5 @@
 import Image from "next/image";
+import type { ReactNode } from "react";
 
 import { SectionLink } from "@/components/site/SectionLink";
 import { JOBS } from "@/content/jobs";
@@ -6,10 +7,33 @@ import { PROJECTS, SMALL } from "@/content/projects";
 import { CERTIFICATE, PERSON } from "@/content/site";
 import { STORY } from "@/content/story";
 import { TOLD } from "@/content/told";
+import { TOUR, TOUR_BUTTON } from "@/content/tour";
 import robot from "@/images/robot.webp";
 import { Page } from "./Page";
 
 const now = JOBS[JOBS.length - 1];
+const radar = PROJECTS.find((p) => p.name === "Sponsor Radar");
+/** Where each stop of the tour leads. */
+const LINKS: Record<string, ReactNode> = {
+  job: <SectionLink id="jobs">All my jobs</SectionLink>,
+  skills: <SectionLink id="skills">All my skills</SectionLink>,
+  project: (
+    <>
+      <a href={radar?.open} target="_blank" rel="noopener">
+        Open Sponsor Radar<span className="sr"> (opens in a new tab)</span>
+      </a>
+      <SectionLink id="projects">All my projects</SectionLink>
+    </>
+  ),
+  finish: (
+    <>
+      <a href={PERSON.resume} target="_blank" rel="noopener">
+        Resume<span className="sr"> (PDF, opens in a new tab)</span>
+      </a>
+      <SectionLink id="contact">Write to me</SectionLink>
+    </>
+  ),
+};
 
 export function HomeWords() {
   return (
@@ -17,6 +41,21 @@ export function HomeWords() {
       <div className="intro">
         <div>
           <p>{STORY[0].lines[2]}</p>
+          <details className="tour-words">
+            <summary className="button">{TOUR_BUTTON}</summary>
+            <p className="tour-lead">{TOUR[0].lines[0]}</p>
+            <ol>
+              {TOUR.slice(1).map(({ key, title, lines, plain }) => (
+                <li key={key}>
+                  <h2>{title}</h2>
+                  {(plain ?? lines).map((line) => (
+                    <p key={line}>{line}</p>
+                  ))}
+                  <p className="tour-links">{LINKS[key]}</p>
+                </li>
+              ))}
+            </ol>
+          </details>
           <dl className="facts">
             <div>
               <dt>Now</dt>

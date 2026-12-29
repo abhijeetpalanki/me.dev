@@ -133,20 +133,24 @@ export class NoteGuide {
   }
 
   fit(): void {
-    const { w, h, frame, fold, menuTop } = this.director.room;
+    const { w, h, frame, fold, menuTop, dockTop, cardRight } = this.director.room;
+    const tour = this.director.tour.on; // its card needs room beside or under the paper
     const side = !!fold && !fold.across;
     const c = this.contact;
     const beside = frame === "low" || side; // the form stands next to the robot, not on its paper
     if (c) {
-      const turned = c.short !== beside;
+      const words = tour ? ["Write", "to me"] : beside ? ["Contact", "me"] : [];
+      const other = c.words.join() !== words.join();
       // a phone that opens or folds under someone who writes: the paper stays close, with the words on it
       const field = this.shown && this.director.state.note.mode === "write" ? this.form?.querySelector("textarea") : null;
       if (field && (field.value || document.activeElement === field)) c.writing = true;
       c.short = beside;
-      c.foot = Math.max(h - menuTop + 10, fold?.across && fold.from > 400 ? h - fold.from : 0); // a smaller half has no room for the paper and its buttons
-      if (turned) c.blank();
+      c.foot = Math.max(h - menuTop + 10, fold?.across && fold.from > 400 ? h - fold.from : 0, tour && frame === "tall" ? h - dockTop + 10 : 0); // a smaller half has no room for the paper and its buttons
+      c.words = words;
+      c.steady = tour;
+      if (other) c.blank();
     }
-    this.stage.setRoom(frame === "low" ? Math.max(20, lowTop(w)) : 20, frame === "low" ? h - menuTop : h - menuTop + 16, side ? fold.to : beside ? Math.min(w * 0.5, 430) : 0);
+    this.stage.setRoom(frame === "low" ? Math.max(20, lowTop(w)) : 20, frame === "low" ? h - menuTop : h - menuTop + 16, side ? fold.to : beside ? Math.min(w * 0.5, 430) : tour && frame === "wide" ? cardRight : 0);
     this.last = "";
     // a phone that turns or unfolds with the paper up: the same paper, laid out for the new window
     const { note } = this.director.state;

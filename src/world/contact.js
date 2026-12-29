@@ -11,7 +11,7 @@ if (!FACES.soft) Object.defineProperty(FACES, "soft", { value: { mouth: [0.55, 0
 
 // How a hand holds the paper, worked out in the hand's own space: the plane pinched from below, and the sheet by its edge. v: fingers and thumb, R and at: where the paper is in the hand.
 const PLANE = { v: [1.0232428463820826, 1.0678121848115683, 1.0691032054045873, 1.0310742030024223, 1.1679528304535776, 1.0594590331115175, 0.09981585714505913], R: [-0.0031885149458800166, -0.003128578454429376, 0.704057550060035, -0.7101288696939138], at: [-0.023314339705280164, -0.1966015732411672, 0.08359759024859297], low: -0.051, K: 1.02 };
-const PAGE = { v: [0.7801916652592107, 0.8286562019962921, 0.8148244103882661, 0.7461029964624615, 0.510377299624676, -0.294516782055907, 0.0951951422307896], R: [-0.028164739531107486, -0.02792001316284487, 0.7101914101411766, -0.7028907321012409], at: [0.04318213412400647, -0.28347093109994503, 0.09800141388785462], K: 1.1 };
+const PAGE = { v: [0.7801916652592107, 0.8286562019962921, 0.8148244103882661, 0.7461029964624615, 0.6, -0.294516782055907, 0.0951951422307896], R: [-0.028164739531107486, -0.02792001316284487, 0.7101914101411766, -0.7028907321012409], at: [0.04318213412400647, -0.28347093109994503, 0.09800141388785462], K: 1.1 };
 const fist = (v, open) => [v[0] * (1 - open), v[1] * (1 - open), v[2] * (1 - open), v[3] * (1 - open), v[4] * (1 - open), v[5] + 0.3 * open, v[6] + 0.08 * open];
 const turned = (g, Q) => { const q = Q.clone().multiply(new Quat(...g.R).invert()); return { q, dn: V(0, -1, 0).applyQuaternion(q), pm: V(0, 0, 1).applyQuaternion(q) }; };
 /** The left hand with the plane in it. E is the wrist, Q the way the plane points. */
@@ -69,7 +69,7 @@ class Motes {
 export class Contact {
   constructor(stage, { calm = false } = {}) {
     this.s = stage; this.calm = calm; this.on = false; this.mode = "off"; this.h = { L: [], R: [] }; this.tr = { L: null, R: null }; this.cues = []; this.clock = 0; this.cam = 0; this.camGoal = 0; this.foot = 100; this.bottom = null; this.lift = 0; this.short = false; this.bowed = -9; this.noddedAt = -9; this.lean = 0; this.look = { x: 0, y: 0 }; this.writing = false; this.ppu = null;
-    this.sheet = new Sheet(stage, "Contact me"); this.blank(); this.motes = new Motes(stage); this.alpha = 0; this.alphaGoal = 0; this.S = { p: SHEET.p.clone(), q: SHEET.q.clone(), k: SHEET.k, f: 0 }; this.way = null; this.folding = null;
+    this.words = []; this.steady = false; this.sheet = new Sheet(stage, "Contact me"); this.blank(); this.motes = new Motes(stage); this.alpha = 0; this.alphaGoal = 0; this.S = { p: SHEET.p.clone(), q: SHEET.q.clone(), k: SHEET.k, f: 0 }; this.way = null; this.folding = null;
     GESTURES.cNow = (d) => this.h[d < 0 ? "L" : "R"];
   }
   /** The light of this part of the site, the same as About's. */
@@ -107,8 +107,8 @@ export class Contact {
   /** A hand opens in place, or closes on the edge of the sheet once it is round it. */
   grab(k, S, sec = 0.5) { const d = k === "L" ? -1 : 1; this.move(k, () => onEdge(d, S(), 0, 0.3), sec * 0.5); this.cue(sec * 0.5, () => this.move(k, () => onEdge(d, S()), sec * 0.5)); }
   cue(after, f) { this.cues.push([this.clock + after, f]); this.cues.sort((a, b) => a[0] - b[0]); }
-  /** An empty sheet. Where the form lies next to the robot, the sheet in its hands says what it is. */
-  blank() { this.sheet.print((c) => { if (!this.short) return; c.textAlign = "center"; c.font = `700 74px ${TYPE.family}, system-ui, sans-serif`; c.fillText("Contact", 256, 230); c.fillText("me", 256, 316); }); }
+  /** An empty sheet, or a few words on it where no form lies on it, so that it says what it is for. */
+  blank() { this.sheet.print((c) => { c.textAlign = "center"; c.font = `700 74px ${TYPE.family}, system-ui, sans-serif`; this.words.forEach((line, i) => c.fillText(line, 256, 230 + 86 * i)); }); }
   hold(k, d) { this.move(k, () => onEdge(d, this.S), 1e-3); }
   /** Gold points become a blank sheet, and the hands close on it. */
   gatherIt(t0) {
@@ -162,7 +162,9 @@ export class Contact {
   /** One more letter. at: where the writing is, from -1 to 1 across the paper. */
   typed(at = 0) { this.waiting = 0; this.wrote = this.s.time; this.gx = [clamp(at, -1) * 0.5, -0.6]; if (this.s.mood.name !== "soft" || this.s.time > this.s.mood.until) this.s.feel("soft", 3); }
   /** One hand leaves the sheet and straightens the bow tie. */
-  straighten() { if (!this.ready || this.busy) return; this.busy = { t: 0 }; this.gx = [0.05, 0.1]; }
+  straighten() { if (!this.ready || this.busy) return; if (!this.roomy) return this.nod(); this.busy = { t: 0 }; this.gx = [0.05, 0.1]; }
+  /** Is there room beside the sheet for the whole hand? On a phone it would leave the screen, so there both hands stay on the paper. */
+  get roomy() { if (this.steady) return false; const [x, y, z] = onEdge(1, this.S, 0, 0.42); return V(x + 0.3, y, z).project(this.s.camera).x < 1; }
   untie() { if (!this.busy || this.busy.t > 2.45) return; this.busy.t = this.busy.t < 0.5 ? 2.9 : 2.45; this.busy.step = this.busy.t > 2.5 ? 4 : 3; }
   stepTie(dt) {
     const B = this.busy; if (!B) return; B.t += dt; B.step ??= 0; const go = (n, at, f) => { if (B.step === n && B.t > at) { B.step = n + 1; f(); } }; go(0, 0, () => this.move("R", () => onEdge(1, this.S, 0, 0.42), 0.35)); go(1, 0.35, () => this.move("R", () => nearTie(1), 0.5, { by: [0.12, 0, 0] })); go(2, 0.85, () => { this.move("R", () => toTie(1, B.t > 1.35 && B.t < 2.25 ? Math.sin((B.t - 1.35) * 14) * Math.sin(((B.t - 1.35) / 0.9) * Math.PI) : 0), 0.45); this.s.feel("proud", 2.2); }); go(3, 2.45, () => this.move("R", () => nearTie(1), 0.4)); go(4, 2.9, () => this.move("R", () => onEdge(1, this.S, 0, 0.42), 0.5, { by: [0.12, 0, 0] })); go(5, 3.4, () => this.move("R", () => onEdge(1, this.S), 0.4)); if (B.t > 3.85) this.busy = null;
@@ -174,7 +176,7 @@ export class Contact {
   step(dt) {
     const s = this.s; dt = Math.min(dt, 0.05); if (this.fast) { if (this.ready || !this.on) this.fast = false; else dt = Math.min(dt * 1.9, 0.05); } const t = s.time, real = dt; if (this.mode === "in") dt *= this.pace; this.clock += dt; while (this.cues.length && this.clock >= this.cues[0][0]) { const f = this.cues.shift()[1]; f(); if (!this.on) return s.step(dt); }
     const D = s.uniforms.uDress; D.value = clamp(D.value + Math.sign(this.dress - D.value) * Math.min(dt / 0.95, Math.abs(this.dress - D.value))); this.mood(clamp((this.warm ?? 0) + Math.sign(this.dress - (this.warm ?? 0)) * Math.min(dt / 0.95, Math.abs(this.dress - (this.warm ?? 0))))); if (this.motes.mode === "gather" && this.alphaGoal) this.motes.fade = 1 - this.alpha;
-    if (this.ready && !this.calm) { this.waiting += dt; if (this.waiting > 6.5 && !this.lean) { this.waiting = -4; this.straighten(); } if (this.lean && t - (this.wrote ?? -9) > 2.2) this.gx = [0, -0.45]; else if (!this.lean && !this.busy) this.gx = this.point && t - this.point.t < 2.5 ? [this.point.x, this.point.y] : [0, 0.02]; } this.stepTie(dt); this.stepHands(dt); for (const k of ["L", "R"]) s.hands[k] = [...this.h[k]];
+    if (this.ready && !this.calm) { this.waiting += dt; if (this.waiting > 6.5 && !this.lean) { this.waiting = -4; if (this.roomy) this.straighten(); else this.nod(); } if (this.lean && t - (this.wrote ?? -9) > 2.2) this.gx = [0, -0.45]; else if (!this.lean && !this.busy) this.gx = this.point && t - this.point.t < 2.5 ? [this.point.x, this.point.y] : [0, 0.02]; } this.stepTie(dt); this.stepHands(dt); for (const k of ["L", "R"]) s.hands[k] = [...this.h[k]];
     const b = this.clock - this.bowed, bow = this.mode === "throw" && b > 0 && b < 1.25 ? sm(0, 0.42, b) * (1 - sm(0.7, 1.25, b)) : 0; const nodAt = this.clock - this.noddedAt, nod = nodAt > 0 && nodAt < 0.95 ? Math.sin((nodAt / 0.95) * Math.PI * 2) ** 2 * (nodAt < 0.475 ? 1 : 0.6) : 0; s.bow = damp(s.bow ?? 0, bow * 0.5 + this.lean * 0.11 + nod * 0.07, bow || b < 1.4 || nod ? 16 : 5, dt); s.twist = damp(s.twist ?? 0, this.turnGoal ?? 0, 11, dt);
     const g = this.gx ?? [0, 0]; s.look.gx = g[0]; s.look.gy = bow || nod > 0.25 ? -0.7 : g[1]; s.look.idle = 0.5; s.idle = 0; s.yaw = damp(s.yaw, 0, 8, dt); s.yawGoal = s.yawSpeed = 0; s.act.until = 0;
     this.cam = clamp(this.cam + Math.sign(this.camGoal - this.cam) * Math.min(dt / 1.15, Math.abs(this.camGoal - this.cam))); s.step(real); this.stepSheet(dt); this.motes.step(dt, SHEET);

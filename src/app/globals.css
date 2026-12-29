@@ -438,6 +438,50 @@ html[data-single][data-section="home"]:not([data-view="live"]) :is(.name, .role)
 .built dd {
   margin: 0;
 }
+/* the one-minute tour as a short list */
+.tour-words {
+  margin: 0 0 8px;
+}
+.tour-words summary {
+  list-style: none;
+  cursor: pointer;
+}
+.tour-words summary::-webkit-details-marker {
+  display: none;
+}
+.tour-words[open] {
+  padding-bottom: 12px;
+}
+.tour-words .tour-lead {
+  margin: 16px 0 0;
+}
+.tour-words li {
+  margin-top: 16px;
+  padding-left: 14px;
+  border-left: 2px solid var(--gold);
+}
+.tour-words h2 {
+  margin: 0;
+  color: var(--gold);
+  font-size: 17px;
+}
+.tour-words h2::before {
+  display: none;
+}
+.tour-words li p {
+  margin: 2px 0 0;
+}
+.tour-words .tour-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+.tour-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+}
 .ways li {
   display: flex;
   flex-wrap: wrap;
@@ -645,8 +689,13 @@ body:has(.lost) .controls {
 .hint:empty {
   display: none;
 }
-[data-at="home"] .hint-row {
-  min-height: 44px;
+.home-acts {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.home-acts .button {
+  padding: 0 16px;
 }
 .chest {
   flex: none;
@@ -768,6 +817,52 @@ body:has(.lost) .controls {
 }
 .crew .card-text > p:last-child {
   min-height: 42px;
+}
+/* the one-minute tour */
+.card.tour {
+  padding: 10px 12px 11px;
+}
+.tour-way {
+  display: flex;
+  gap: 5px;
+  margin: 7px 4px 8px;
+}
+.tour-way i {
+  flex: 1;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line);
+}
+.tour-way i::before {
+  content: "";
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--gold);
+  transform: scaleX(var(--done));
+  transform-origin: 0 50%;
+}
+.tour-lines {
+  display: grid;
+  align-items: center;
+}
+.tour-lines > div {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+.tour-lines > .now {
+  visibility: visible;
+}
+.card .tour-lines p {
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 23px;
+  text-wrap: balance;
+}
+.card .tour-lines p + p {
+  margin-top: 5px;
 }
 .chips {
   display: flex;
@@ -1251,7 +1346,7 @@ body:has(.lost) .controls {
 /* ---------- the logo, while the 3D loads. It stands where the one in 3D will stand: u is one unit of the 3D world in pixels */
 .loading {
   --above: calc(var(--head-high) - 6px);
-  --below: calc(var(--menu-bottom) + var(--menu-high) + 54px);
+  --below: calc(var(--menu-bottom) + var(--menu-high) + 86px);
   --left: 0px;
   --u: min((100vh - var(--above) - var(--below)) / 4.1, (100vw - var(--left)) / 3.95);
   --u: min((100dvh - var(--above) - var(--below)) / 4.1, (100vw - var(--left)) / 3.95);
@@ -1345,6 +1440,12 @@ body:has(.lost) .controls {
   }
   .chips {
     scroll-behavior: smooth;
+  }
+  .tour-lines > .now {
+    animation: come 0.35s both;
+  }
+  .tour-way i::before {
+    transition: transform 0.4s;
   }
 }
 @keyframes gather {
@@ -1591,6 +1692,16 @@ body:has(.lost) .controls {
   }
 }
 @media (max-width: 330px) {
+  .home-acts {
+    gap: 4px;
+  }
+  .home-acts .button,
+  .home-acts .chest {
+    padding: 0 9px;
+  }
+  .tour .button {
+    padding: 0 10px;
+  }
   .marks button {
     width: 24px;
     padding: 0 3px;
@@ -1656,6 +1767,10 @@ body:has(.lost) .controls {
   }
   .near button {
     min-height: clamp(30px, calc((100dvh - 264px) / 5), 44px);
+  }
+  /* what the robot says takes the hint's place, so it stays clear of the five words beside it */
+  .card.line ~ .hint-row {
+    display: none;
   }
   .card:not(.slim):not(.line) {
     max-height: 40vh;
@@ -1804,6 +1919,20 @@ body:has(.lost) .controls {
   }
 }
 /* the smallest phones on their side: two buttons in a row */
+@media (max-height: 480px) and (min-width: 560px) and (max-width: 740px) and (min-aspect-ratio: 1/1) {
+  .home-acts {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .tour .button {
+    padding: 0 12px;
+  }
+}
+@media (min-width: 560px) and (max-height: 310px) and (min-aspect-ratio: 1/1) {
+  [data-at="home"] .hint-row {
+    display: none;
+  }
+}
 @media (max-height: 480px) and (min-width: 560px) and (max-width: 660px) {
   .card.slim .button {
     padding: 0 10px;
@@ -1848,6 +1977,7 @@ body:has(.lost) .controls {
     bottom: calc(var(--menu-bottom) + var(--menu-high) + 10px);
   }
   .hint-row,
+  .home-acts,
   .card.line,
   .card.slim {
     margin-left: var(--right-half);

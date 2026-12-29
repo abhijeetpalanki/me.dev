@@ -8,11 +8,17 @@ const stance = (i, flip = false) => { const S = STEPS[i], half = i ? Math.min(0.
 
 export class Walker {
   constructor() { this.land = 0; this.landed = null; this.reset(); }
-  reset() { const s = stance(0); this.mode = "off"; this.goal = 0; this.at = 0; this.x = STEPS[0].stand; this.y = 0; this.z = 0; this.yaw = 0; this.crouch = 0; this.rest = 1; this.stride = 0; this.sway = 0; this.pace = 1; this.leap = 0; this.fromY = 0; this.feet = { L: { ...s.L, pitch: 0 }, R: { ...s.R, pitch: 0 } }; this.swing = null; this.steps = 0; this.flip = false; }
+  reset() { const s = stance(0); this.mode = "off"; this.goal = 0; this.at = 0; this.x = STEPS[0].stand; this.y = 0; this.z = 0; this.yaw = 0; this.crouch = 0; this.rest = 1; this.stride = 0; this.sway = 0; this.pace = 1; this.leap = 0; this.fromY = 0; this.feet = { L: { ...s.L, pitch: 0 }, R: { ...s.R, pitch: 0 } }; this.swing = null; this.steps = 0; this.flip = false; this.back = null; }
   begin() { this.reset(); this.mode = "on"; }
   /** Puts it on step i at once. */
   arrive(i) { this.begin(); const s = stance(i); this.goal = this.at = i; this.x = STEPS[i].stand; this.y = STEPS[i].y; this.feet = { L: { ...s.L, pitch: 0 }, R: { ...s.R, pitch: 0 } }; }
-  to(i) { this.goal = clamp(i, 0, STEPS.length - 1); }
+  /** Someone who changes their mind halfway: it stops on the next step first, facing front, and only then turns back. Turning on the spot would cross its legs. */
+  to(i) {
+    i = clamp(i, 0, STEPS.length - 1); if (this.back !== null) { this.back = i === this.goal ? null : i; return; } if (this.at < 0 && this.mode === "on" && i !== this.goal) {
+      const mid = (this.feet.L.x + this.feet.R.x) / 2, dir = STEPS[this.goal].stand > mid ? 1 : -1; if ((STEPS[i].stand - mid) * dir < 0.75) { let k = this.goal; while (k !== i && k - dir >= 0 && k - dir < STEPS.length && (STEPS[k - dir].stand - mid) * dir > 0.3) k -= dir; if (k !== i) { this.goal = k; this.back = i; this.pace = Math.max(this.pace, 1.5); return; } }
+    }
+    this.goal = i;
+  }
   /** Off the stairs: jumps, and lands on the floor in its standing pose. */
   jump() { if (this.mode !== "on") return; this.mode = this.y > 0.02 || this.at !== 0 || this.flip ? "leap" : "off"; this.leap = 0; this.fromY = this.y; this.fromZ = this.z; this.fromYaw = this.yaw; this.swing = null; this.air = { L: this.local("L"), R: this.local("R") }; if (this.mode === "off") this.reset(); }
   local(k) { const f = this.feet[k], c = Math.cos(-this.yaw), s = Math.sin(-this.yaw), x = f.x - this.x, z = f.z - this.z; return { x: c * x + s * z, y: f.y - this.y, z: -s * x + c * z, yaw: angle(f.yaw - this.yaw), pitch: f.pitch }; }
@@ -44,12 +50,12 @@ export class Walker {
       if (u === 1) { this.reset(); this.landed = 0; } return;
     }
     if (this.landed !== null) { this.landed += dt; const k = this.landed / 0.13; this.land = 0.42 * k * Math.exp(1 - k); if (this.landed > 1.2) { this.land = 0; this.landed = null; } } if (this.mode === "off") return;
-    const F = this.feet; if (!this.swing) { const n = this.next(); if (n) { const f = F[n.k]; this.swing = { ...n, from: { ...f }, t: 0, time: n.time / Math.max(this.pace, Math.abs(STEPS[this.goal].stand - this.x) > 4 ? 1.35 : 1) }; this.at = -1; } else { this.at = this.goal; this.pace = 1; } }
+    const F = this.feet; if (!this.swing) { const n = this.next(); if (n) { const f = F[n.k]; this.swing = { ...n, from: { ...f }, t: 0, time: n.time / Math.max(this.pace, Math.abs(STEPS[this.goal].stand - this.x) > 4 ? 1.35 : 1) }; this.at = -1; } else if (this.back !== null) { this.goal = this.back; this.back = null; } else { this.at = this.goal; this.pace = 1; } }
     const w = this.swing; let ground = (F.L.y + F.R.y) / 2;
     if (w) {
       w.t = Math.min(1, w.t + dt / w.time); const t = w.t, f = F[w.k], other = F[w.k === "L" ? "R" : "L"], up = w.y > w.from.y + 0.01, down = w.y < w.from.y - 0.01, s = up ? smooth(0.14, 1, t) : down ? smooth(0, 0.8, t) : smooth(0.04, 0.96, t), long = clamp(Math.abs(w.x - w.from.x) / 0.8 + 0.35);
       f.x = w.from.x + (w.x - w.from.x) * s; f.z = w.from.z + (w.z - w.from.z) * s; { // the foot in the air swings round the leg it passes
-        const dx = f.x - other.x, dz = f.z - other.z, far = Math.hypot(dx, dz), need = (0.505 + 0.2 * Math.abs(Math.sin(other.yaw - f.yaw))) * Math.sin(Math.PI * clamp(s)) ** 0.33; if (far < need) { const nx = w.away?.[0] ?? (far > 0.02 ? dx / far : 0), nz = w.away?.[1] ?? (far > 0.02 ? dz / far : 1); f.x += nx * (need - far); f.z += nz * (need - far); } } f.yaw = w.from.yaw + angle(w.yaw - w.from.yaw) * (Math.abs(w.yaw) > 1.5 ? s : smooth(0.35, 0.98, t)); f.y = w.from.y + (w.y - w.from.y) * (up ? smooth(0, 0.46, t) : down ? smooth(0.62, 1, t) : s) + (0.15 * Math.max(long, 0.7) + (up || down ? 0.12 : 0)) * Math.sin(Math.PI * t); f.pitch = (up || down ? 0.25 : 1) * long * (0.75 * Math.sin(Math.PI * t) * (1 - t) * (1 - t) - 0.5 * Math.sin(Math.PI * t) * t * t);
+        const dx = f.x - other.x, dz = f.z - other.z, far = Math.hypot(dx, dz), need = (0.505 + 0.27 * Math.abs(Math.sin(other.yaw - f.yaw))) * Math.sin(Math.PI * clamp(s)) ** 0.33; if (far < need) { const nx = w.away?.[0] ?? (far > 0.02 ? dx / far : 0), nz = w.away?.[1] ?? (far > 0.02 ? dz / far : 1); f.x += nx * (need - far); f.z += nz * (need - far); } } f.yaw = w.from.yaw + angle(w.yaw - w.from.yaw) * (Math.abs(w.yaw) > 1.5 ? s : smooth(0.35, 0.98, t)); f.y = w.from.y + (w.y - w.from.y) * (up ? smooth(0, 0.46, t) : down ? smooth(0.62, 1, t) : s) + (0.15 * Math.max(long, 0.7) + (up || down ? 0.12 : 0)) * Math.sin(Math.PI * t); f.pitch = (up || down ? 0.25 : 1) * long * (0.75 * Math.sin(Math.PI * t) * (1 - t) * (1 - t) - 0.5 * Math.sin(Math.PI * t) * t * t);
       { const p = f.pitch, dip = (p > 0 ? 0.48 : -0.28) * Math.sin(p) + 0.02 * Math.min(1, Math.abs(p) * 12), base = t < 0.5 ? w.from.y : w.y; f.y = Math.max(f.y, base + dip); /* the sole clears any edge it is over, whichever way it points */ const c = Math.cos(f.yaw), n = Math.sin(f.yaw), a = Math.max(0.47 * n, -0.27 * n) + 0.15 * Math.abs(c); for (let i = 1; i < STEPS.length; i++) f.y = Math.max(f.y, STEPS[i].y * smooth(-0.04, 0, f.x + a - STEPS[i].from) + (f.x + a > STEPS[i].from - 0.01 ? dip : 0)); } ground = (other.y + w.from.y + (w.y - w.from.y) * smooth(0.25, 1, t)) / 2; if (t === 1) { Object.assign(f, { x: w.x, z: w.z, yaw: w.yaw, y: w.y, pitch: 0 }); this.swing = null; this.steps++; }
     }
     const a = angle(F.R.yaw - F.L.yaw), walking = this.at < 0; this.x = damp(this.x, (F.L.x + F.R.x) / 2, 8, dt); this.z = damp(this.z, (F.L.z + F.R.z) / 2 - (walking ? 0 : 0.08), 7, dt); this.y = damp(this.y, ground, 9, dt); this.yaw = damp(this.yaw, angle(F.L.yaw + a / 2 - (walking ? 0 : 0.1)), 7, dt); this.rest = damp(this.rest, walking ? 0 : 1, 5, dt);

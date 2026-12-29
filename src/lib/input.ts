@@ -64,6 +64,7 @@ export class Input {
   }
   private readonly takeOver = (): void => {
     const { stage } = this;
+    if (this.director.tour.on) return;
     stage.hold();
     if (!stage.whole || stage.goal !== "house") return;
     const was = stage.house.touring;
@@ -73,9 +74,10 @@ export class Input {
   private at(e: PointerEvent): Pointer {
     return { x: e.clientX, y: e.clientY, t: e.timeStamp, mouse: e.pointerType === "mouse" };
   }
-  /** About and Contact have their own fingers. */
+  /** The tour, About and Contact have their own fingers. */
   private get other() {
-    const { note, story } = this.director;
+    const { note, story, tour } = this.director;
+    if (tour.on) return tour;
     return note?.here ? note : story?.here ? story : null;
   }
 
@@ -262,7 +264,7 @@ export class Input {
   private pressed(key: string): boolean {
     const { stage, director } = this;
     if (this.other) {
-      if (key !== "Escape") return this.other.key(key);
+      if (key !== "Escape" || this.other === director.tour) return this.other.key(key);
       director.turnTo("home");
       return true;
     }

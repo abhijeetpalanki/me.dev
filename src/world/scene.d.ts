@@ -29,6 +29,8 @@ export interface House {
   showing: boolean;
   idle: number;
   found: number;
+  /** Where the robot is, and its flight to another room. */
+  readonly bot: { readonly where: number; readonly fly: unknown };
   leaf: { held?: boolean } | null;
   hold: () => boolean;
   /** Turns "tap" into "click" on the signs in the rooms, for someone with a mouse. */
@@ -51,6 +53,8 @@ export interface House {
   let(turned?: boolean): void;
   slide(direction: "left" | "right" | "up" | "down"): boolean;
   ask(bar: number): void;
+  /** The board with the first hint of this room isn't needed. */
+  known(room: number): void;
   press(key: number): boolean;
   hitPad(pad: number): void;
   stamp(): void;
@@ -135,6 +139,8 @@ export class Stage {
   finish(): boolean;
   setLevel(level: number): void;
   resize(width: number, height: number, pixels: number): void;
+  /** The smallest share of the window that the 3D is made to fit in. The tour's words can take more than they do elsewhere. */
+  least?: number;
   setRoom(top: number, bottom: number, left?: number): void;
   /** Where the page leaves room for the robot's board, in pixels: over its head, and beside it. */
   setSign(over: { left: number; right: number; top: number }, beside: { left: readonly (readonly [end: number, top: number])[]; right: readonly (readonly [end: number, top: number])[] }): void;
@@ -142,7 +148,8 @@ export class Stage {
   step(seconds: number): void;
   render(): void;
   become(shape: Shape): void;
-  arrive(shape: Shape): void;
+  /** job: in Jobs, the step it stands on, with the armor it has by then. */
+  arrive(shape: Shape, job?: number): void;
   climb(step: number, hurry?: boolean): void;
   choose(robot: number, skill?: CrewSkill | null): void;
   gather(place: Workplace | null): void;

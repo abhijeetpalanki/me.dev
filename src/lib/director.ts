@@ -5,6 +5,7 @@ import { PROJECTS, RADAR, SMALL, STEPS_BUILT } from "@/content/projects";
 import { CREW, MEDAL, skillsAt, type CrewSkill, type Workplace } from "@/content/skills";
 import { STORY } from "@/content/story";
 import { TOLD, type Told } from "@/content/told";
+import { TOUR } from "@/content/tour";
 import type { Stop } from "@/world/dust.js";
 import type { BodyPart, Shape, Stage } from "@/world/scene.js";
 import { Input } from "./input";
@@ -12,6 +13,7 @@ import { FIRST, foldOf, frameOf, isTiny, lowTop, type Fold, type Frame, type Liv
 import { isPaused, onPaused } from "./motion";
 import { NoteGuide } from "./note-guide";
 import { StoryGuide } from "./story-guide";
+import { TourGuide } from "./tour-guide";
 
 /** Where a finger, a pen or a mouse is, and when. */
 export interface Pointer {
@@ -87,6 +89,7 @@ export class Director {
   stage: Stage | null = null;
   story: StoryGuide | null = null;
   note: NoteGuide | null = null;
+  readonly tour: TourGuide = new TourGuide(this);
   state: LiveState;
   room: Room;
 
@@ -327,6 +330,7 @@ export class Director {
     const seconds = Math.min(ms, 50) / 1000;
     if (this.pending && ++this.pending.frames > 1 && this.has(this.pending.id)) this.land();
     if (isTiny(innerWidth, innerHeight)) return; // the words stand there instead
+    this.tour.step(ms);
     // on a slow device the drawn logo waits in place of the 3D. It wakes on time, and at once when someone does something
     if (!this.shown) {
       if (!this.held && stage.waiting && !this.pending && !stage.curtain.on && now > this.livelyUntil && !stage.waits(ms / 1000)) return;
@@ -342,6 +346,7 @@ export class Director {
   }
   /** Once, soon after it woke up, the robot says who this is and where to start. */
   private greet(stage: Stage, seconds: number): void {
+    if (this.tour.on) this.greeted = true; // the tour says it
     if (this.greeted) return;
     const home = this.state.section === "home" && stage.goal === "robot" && stage.awakeAt !== null && !this.pending;
     this.calmFor = home && stage.settled && !stage.zoom && !stage.openGoal ? this.calmFor + seconds : 0;
@@ -446,6 +451,7 @@ export class Director {
     if (!stage) return;
     const { w, h, frame, headBottom, dockTop, menuTop, cardRight } = this.room;
     if (isTiny(w, h)) return;
+    stage.least = this.tour.on ? 0.24 : 0.4;
     const pixels = Math.min(devicePixelRatio || 1, this.levels[stage.level]?.pixels ?? 2) * STEPS[this.step][1];
     if (stage.w !== w || stage.h !== h || this.canvas.width !== Math.floor(w * pixels)) stage.resize(w, h, pixels);
     if (this.note?.here) this.note.fit();
@@ -508,7 +514,18 @@ export class Director {
   }
   /** The address changed, by the menu, a link or the Back button. at: where it was pressed. */
   go(id: SectionId, at: { x: number; y: number } | null): void {
-    if (id !== this.state.section) this.jump(id, at);
+    if (id === this.state.section) return;
+    this.tour.end(); // someone else than the tour chose this
+    this.jump(id, at);
+  }
+  /** The tour goes on to its next section, the quick way. */
+  tourTo(id: SectionId): void {
+    this.jump(id, null);
+    this.options.goTo(id);
+  }
+  /** A section was asked for, and its picture is not there yet. */
+  get landing(): boolean {
+    return !!this.pending;
   }
   /** The words answer at once. The picture follows in the next frames. */
   private jump(id: SectionId, at: { x: number; y: number } | null): void {
@@ -530,7 +547,7 @@ export class Director {
     const shape = SHAPE[id];
     stage.hold();
     const fromHome = stage.goal === "robot" && !this.story?.busy && !this.note?.contact?.on && !stage.openGoal && !stage.zoom;
-    if (fromHome && (id === "skills" || id === "projects") && !this.calm && stage.ready && stage.changes.every((c) => c.done)) {
+    if (!this.tour.on && fromHome && (id === "skills" || id === "projects") && !this.calm && stage.ready && stage.changes.every((c) => c.done)) {
       stage.brisk = true;
       stage.sparks.go(at.x, at.y);
       stage.become(shape);
@@ -538,10 +555,14 @@ export class Director {
       stage.curtain.take(at.x, at.y);
       this.story?.drop();
       this.note?.drop();
-      stage.arrive(shape);
+      // the tour goes straight to the top step, where the cape comes
+      const job = id === "jobs" && this.tour.on ? JOBS.length - 1 : 0;
+      stage.arrive(shape, job);
+      if (job) this.set({ job });
       if (id === "about") this.story?.arrive(0);
       if (id === "contact") this.note?.arrive();
     }
+    if (this.tour.on) this.tour.show();
     this.refresh();
     this.fit();
   }
@@ -681,7 +702,7 @@ export class Director {
     house.onWin = () => navigator.vibrate?.([12, 40, 12]);
     house.onPing = () => navigator.vibrate?.(6);
     // it doesn't play on while everything is paused, a list is open, or someone has a button picked with the keyboard
-    house.hold = () => this.held || this.state.house.built >= 0 || !!document.querySelector("dialog[open]") || !!document.activeElement?.matches(".card :focus-visible");
+    house.hold = () => this.held || this.tour.on || this.state.house.built >= 0 || !!document.querySelector("dialog[open]") || !!document.activeElement?.matches(".card :focus-visible");
     stage.loadPicture = async (room) => {
       const { TextureLoader } = await import("three");
       return new TextureLoader().loadAsync(`${this.options.host.dataset.pictures}${room}.webp`);
@@ -704,6 +725,8 @@ export class Director {
     this.set({ awake, zoom: stage.zoom, chestOpen: !!stage.openGoal, hint: this.words(this.hint(stage, awake)), job: stage.goal === "jobs" ? stage.job : this.state.job });
   }
   private hint(stage: Stage, awake: boolean): string {
+    const { tour } = this.state;
+    if (tour) return tour.stop === TOUR.length - 1 ? "" : this.calm ? "Tap the picture for the next stop" : "Tap the picture for the next line";
     switch (this.state.section) {
       case "about":
       case "contact":

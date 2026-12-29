@@ -235,6 +235,8 @@ export class House extends Rooms {
     if (v === TWO) { const dir = ["left", "down", "right", "down", "left", "up"][(this.swipeNo = ((this.swipeNo ?? -1) + 1) % 6)], d = { left: [-1, 0], right: [1, 0], up: [0, 1], down: [0, -1] }[dir]; return { a: at(T_X - d[0] * 0.2, 0.44 - d[1] * 0.2), b: at(T_X + d[0] * 0.2, 0.44 + d[1] * 0.2), go: () => this.slide(dir), rest: 0.75 }; }
     if (v === RAD) { const i = (this.found + 7) % 6; return { a: at(R_BAR(i), R_TALL[i] * 0.5 + 0.02), go: () => this.ask(i), rest: 1.6 }; } return this.showIn(v);
   }
+  /** Someone knows already what to do in this room, so its board stays away. */
+  known(room) { this.played[room] ??= this.t; }
   /** The speech boards and the ring. */
   talk(dt, here, calmly) {
     const B2 = this.bot, w = B2.where, v = this.view, there = here && !B2.fly && B2.want === w && this.lit > 0.9, over = there && v === -1 && w === ROOF, inside = there && v === w && v < 8 && (this.played[v] === undefined || this.t - this.played[v] < 0.8), line = this.wording(over ? (this.met ? AGAIN : HI) : inside ? FIRST[v] : ""), which = over ? 0 : 1;

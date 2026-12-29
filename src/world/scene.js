@@ -418,7 +418,7 @@ export class Stage {
   /** Where the camera wants to be: whole robot, heap, or close to one part. It always glides there. */
   frameCamera(dt) {
     if (this.room) { this.top = damp(this.top ?? 0, this.room[0], dt ? 4 : 99, dt || 1); this.bottom = damp(this.bottom ?? 0, this.room[1], dt ? 4 : 99, dt || 1); }
-    this.tall = this.w - (this.left ?? 0) < this.h * 1.05; const a = Math.max(0.3, (this.w - (this.left ?? 0)) / this.h), tan = Math.tan((26 * Math.PI) / 360), top = this.top ?? 0, bottom = this.bottom ?? 0, free = Math.max(0.4, (this.h - top - bottom) / this.h);
+    this.tall = this.w - (this.left ?? 0) < this.h * 1.05; const a = Math.max(0.3, (this.w - (this.left ?? 0)) / this.h), tan = Math.tan((26 * Math.PI) / 360), top = this.top ?? 0, bottom = this.bottom ?? 0, free = Math.max(this.least ?? 0.4, (this.h - top - bottom) / this.h);
     const mixv = (p, q, k) => p + (q - p) * k, g = this.squad * this.squad * (3 - 2 * this.squad), n = this.home * this.home * (3 - 2 * this.home), high = mixv(mixv(6.15, 4.05, g), 6.82, n), wide = mixv(mixv(3.5, 4.3, g), 3.2, n), mid = mixv(mixv(2.84, 1.66, g), 3.23, n);
     const whole = { x: 0.02 * (1 - n), y: mid, z: 0, d: Math.max(high / free / (2 * tan), wide / a / (2 * tan)), side: mixv(-0.5 - 0.1 * g, -2.6, n), up: mixv(0.05 + 0.75 * g, 1.0, n) };
     // with the board over its head the robot takes the height that is left: its feet stay where they were, and it gets smaller
@@ -456,12 +456,12 @@ export class Stage {
   /** It looks at a button that is pointed at. x and y are pixels, null looks away again. */
   glanceAt(x, y) { this.glance = x === null ? null : { x, y }; if (this.goal === "crew") this.crew.finger = x === null ? null : this.floorPoint(x, y, 2.4); if (this.goal === "house") this.house.finger = x === null ? null : this.floorPoint(x, y, 2); }
   floorPoint(x, y, z) { const { origin: o, direction: d } = this.ray(x, y); return o.clone().addScaledVector(d, (z - o.z) / d.z); }
-  /** Straight into a shape, with nothing on the way: every block in its new place, awake and at rest. */
-  arrive(shape) {
+  /** Straight into a shape, with nothing on the way: every block in its new place, awake and at rest. In Jobs it can stand on any step, in the armor it has by then. */
+  arrive(shape, job = 0) {
     if (shape === "crew" || shape === "house") this.finish();
     const { number } = this.act, level = this.shift.level; this.reset(); this.act.number = number; this.awakeAt = this.time - 30; this.touched = true; this.melt.jump(false); this.goal = shape; this.shift.level = 0; this.suit.level = 0; this.armor.play.fill(0); this.patAt = this.cheerAt = 0; this.panel = shape === "robot" || shape === "jobs" ? 1 : 0;
-    if (shape === "jobs") { this.walker.arrive(0); this.suit.jump("jobs"); this.rise = this.onStairs = 1; this.jobAge = 1.9; this.linger = 0; this.climbs = !this.calm && !this.script; } if (shape === "crew") this.squad = 1; if (shape === "house") this.home = 1; this.shift.jump(shape); if (shape === "jobs") { this.stepStairs(0); this.shift.jump(shape); } for (const n of ["crew", "house"]) if (shape === n) for (let i = 0; i < 30; i++) this[n].step(1 / 30, { live: true, calmly: true });
-    this.poseState(this.time, true); this.jumpEye = true; if (level !== 0) this.shift.dirty = true; this.onShape?.(shape);
+    if (shape === "jobs") { this.walker.arrive(job); this.shift.level = this.suit.level = this.worn = this.job = job; this.armor.play.fill(1, 1, job + 1); this.suit.jump("jobs"); this.rise = this.onStairs = 1; this.jobAge = job ? 9 : 1.9; this.linger = 0; this.climbs = !job && !this.calm && !this.script; } if (shape === "crew") this.squad = 1; if (shape === "house") this.home = 1; this.shift.jump(shape); if (shape === "jobs") { this.stepStairs(0); this.shift.jump(shape); } for (const n of ["crew", "house"]) if (shape === n) for (let i = 0; i < 30; i++) this[n].step(1 / 30, { live: true, calmly: true });
+    this.poseState(this.time, true); this.jumpEye = true; if (level !== this.shift.level) this.shift.dirty = true; this.onShape?.(shape);
   }
   /** Climbs to a job, or back down to an earlier one. 0 is the ground. */
   climb(i, hurry = false) {

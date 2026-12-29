@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 
 import { section as about, type SectionId } from "@/content/site";
 import { Director, type Trouble } from "@/lib/director";
+import { TOUR, TOUR_BUTTON } from "@/content/tour";
 import { PREVIEW } from "@/lib/preview";
 import { useGoTo } from "@/lib/section";
 import { giveUp3D, leaveLive, miss3D } from "@/lib/view";
@@ -13,6 +14,7 @@ import { JobCard } from "./JobCard";
 import { Line, Near } from "./Near";
 import { PaperForm } from "./PaperForm";
 import { Story } from "./Story";
+import { Tour } from "./Tour";
 
 interface Props {
   section: SectionId;
@@ -138,8 +140,9 @@ function Show({ section, typeface, onTrouble }: Props & { onTrouble: (why: Troub
 function Words({ director }: { director: Director }) {
   const state = useSyncExternalStore(director.subscribe, director.snapshot, director.snapshot);
   const ui = useRef<HTMLDivElement>(null);
-  const { section, crew, house, zoom } = state;
-  const near = section === "contact" && state.note.near;
+  const { section, crew, house, zoom, tour } = state;
+  const near = section === "contact" && state.note.near && !tour;
+  const said = tour ? TOUR[tour.stop].lines : [];
   const close = !!zoom || (section === "skills" && crew.robot >= 0) || (section === "projects" && house.view >= 0);
 
   useEffect(() => {
@@ -150,7 +153,7 @@ function Words({ director }: { director: Director }) {
     if (near) root.dataset.writing = "yes";
     else delete root.dataset.writing;
     director.fit();
-  }, [director, section, close, near]);
+  }, [director, section, close, near, tour]);
   // whenever a card or the hint takes more or less room, the 3D takes the rest
   useEffect(() => {
     if (!ui.current) return nothing()();
@@ -158,28 +161,36 @@ function Words({ director }: { director: Director }) {
     const seen = new ResizeObserver(() => director.fit());
     ui.current.querySelectorAll(".card, .hint-row").forEach((el) => seen.observe(el));
     return () => seen.disconnect();
-  }, [director, section, state.awake, state.told]);
+  }, [director, section, state.awake, state.told, tour]);
 
   return (
     <div ref={ui} className="live-ui">
       <h1 className="sr">{sectionTitle(section)}</h1>
-      {section === "home" && state.awake ? <Near director={director} told={state.told} /> : null}
-      {section === "home" && state.told ? <Line told={state.told} /> : null}
+      {section === "home" && state.awake && !tour ? <Near director={director} told={state.told} /> : null}
+      {section === "home" && state.told && !tour ? <Line told={state.told} /> : null}
       <div className="hint-row">
         <p className="hint">{state.hint || (section === "about" ? director.words(state.story.tip) : "")}</p>
-        {section === "home" && state.awake ? (
-          <button type="button" className="chest" onClick={() => director.toggleChest()}>
-            {state.chestOpen ? "Close chest" : "Open chest"}
-          </button>
-        ) : null}
       </div>
-      {section === "jobs" ? <JobCard director={director} job={state.job} /> : null}
-      {section === "skills" ? <CrewCard director={director} crew={crew} /> : null}
-      {section === "projects" ? <HouseCard director={director} house={house} /> : null}
-      {section === "about" ? <Story director={director} story={state.story} /> : null}
-      {section === "contact" ? <PaperForm director={director} note={state.note} /> : null}
+      {section === "home" && !tour ? (
+        <div className="home-acts">
+          <button type="button" className="button" onClick={() => director.tour.start()}>
+            {TOUR_BUTTON}
+          </button>
+          {state.awake ? (
+            <button type="button" className="chest" onClick={() => director.toggleChest()}>
+              {state.chestOpen ? "Close chest" : "Open chest"}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+      {tour ? <Tour director={director} tour={tour} /> : null}
+      {section === "jobs" && !tour ? <JobCard director={director} job={state.job} /> : null}
+      {section === "skills" && !tour ? <CrewCard director={director} crew={crew} /> : null}
+      {section === "projects" && !tour ? <HouseCard director={director} house={house} /> : null}
+      {section === "about" && !tour ? <Story director={director} story={state.story} /> : null}
+      {section === "contact" && !tour ? <PaperForm director={director} note={state.note} /> : null}
       <p className="sr" role="status">
-        {state.say}
+        {tour ? director.words(director.calm || tour.stop === TOUR.length - 1 ? said.join(" ") : said[tour.line]) : state.say}
       </p>
     </div>
   );
