@@ -9,6 +9,8 @@
   NEXT_TELEMETRY_DISABLED = "1"
   # Form detection and the email notice are switched on for this site in Netlify. "off" makes the note open in the visitor's own email again.
   NEXT_PUBLIC_NOTES = "on"
+  # Private daily totals of visits, tours and resume taps, mailed to the owner on Mondays (netlify/counts.mts). "off" stops the pages from sending.
+  NEXT_PUBLIC_COUNTS = "on"
 
 # The older site kept the resume here, and links to it are out in the world.
 [[redirects]]

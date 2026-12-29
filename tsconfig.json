@@ -39,7 +39,8 @@
     "src/**/*.tsx",
     ".next/types/**/*.ts",
     "next.config.ts",
-    ".next/dev/types/**/*.ts"
+    ".next/dev/types/**/*.ts",
+    "netlify/**/*.mts"
   ],
   "exclude": [
     "node_modules",

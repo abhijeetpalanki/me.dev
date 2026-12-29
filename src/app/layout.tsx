@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import type { ReactNode } from "react";
 
 import { World } from "@/components/live/World";
+import { Counter } from "@/components/site/Counter";
 import { Header } from "@/components/site/Header";
 import { JsonLd } from "@/components/site/JsonLd";
 import { LoadingLogo } from "@/components/site/LoadingLogo";
@@ -51,6 +52,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <JsonLd data={siteData} />
       </head>
       <body>
+        <Counter />
         <SkipLink />
         <Header />
         <Menu />

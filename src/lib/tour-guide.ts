@@ -1,6 +1,7 @@
 import { PROJECTS } from "@/content/projects";
 import { MEDAL, SKILLS } from "@/content/skills";
 import { holdOf, TOUR } from "@/content/tour";
+import { countTour } from "./counts";
 import type { Director, Pointer } from "./director";
 import { setPaused } from "./motion";
 
@@ -35,6 +36,7 @@ export class TourGuide {
   }
 
   start(): void {
+    countTour("started");
     this.to(0, 0);
   }
   /** Ends it where it is. The buttons and words of that section come back. */
@@ -83,6 +85,7 @@ export class TourGuide {
   private to(stop: number, line: number): void {
     const { director } = this;
     const paused = director.state.tour?.paused ?? false;
+    if (stop === LAST && director.state.tour?.stop !== LAST) countTour("finished");
     this.stood = 0;
     this.turned = false;
     this.company = -1;

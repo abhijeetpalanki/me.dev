@@ -31,6 +31,7 @@ npm run lint
 | `src/components/site` | The header, the menu, the view switch and the logo that shows while the 3D loads. |
 | `src/lib` | How it all works together. `director.ts` runs the 3D: loading, frames and moving between sections. |
 | `src/world` | The 3D itself. It knows nothing of React or the page. |
+| `netlify` | The two small functions that keep and mail the private counts. |
 | `public/rooms` | The pictures that roll down in a room before a project opens, 640 by 400. |
 
 The address of the site is one line, `SITE_URL` in `src/content/site.ts`. Canonical links, the share card, the site map and `robots.txt` all read it.
@@ -52,6 +53,15 @@ Switch it on in this order, or notes get lost without anyone knowing:
 2. Under **Forms > Submission notifications**, add an email notification for the form `note`.
 3. Set `NEXT_PUBLIC_NOTES = "on"` in `netlify.toml` and deploy.
 4. Send yourself a note from the live page, and check that it arrives.
+
+## Counts
+
+With `NEXT_PUBLIC_COUNTS` on, a page says once, when it is left, that there was a visit, that a tour was started or finished, and that the resume was opened. `netlify/functions/tally.mts` adds this to the day's totals in the site's own Netlify Blobs store, and `netlify/functions/weekly.mts` mails them to the owner every Monday, through the same form as a note.
+
+- Only totals for a day are kept. No address, cookie, browser or time of a visit is stored.
+- Nothing is sent while someone uses the site, and a blocked or failed count changes nothing for them.
+- Open the site once with `/?not-me` to leave a browser of your own out.
+- Set it to `off` in `netlify.toml` and deploy to stop counting.
 
 ## Check it with Lighthouse
 
