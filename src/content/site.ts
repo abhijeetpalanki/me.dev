@@ -39,7 +39,7 @@ export const SECTIONS: readonly Section[] = [
     path: "/",
     title: "Abhijeet Palanki, Frontend Tech Lead",
     description:
-      "Frontend tech lead near Atlanta, working with React, Next.js, React Native and TypeScript. Meet the robot that shows my jobs, skills and 24 projects in 3D.",
+      "Frontend tech lead near Atlanta, working with React, Next.js, React Native and TypeScript. Meet the robot that shows my jobs, skills and 23 projects in 3D.",
   },
   {
     id: "jobs",
@@ -63,7 +63,7 @@ export const SECTIONS: readonly Section[] = [
     path: "/projects",
     title: "Projects",
     description:
-      "24 finished projects you can open, from the number puzzle Sumday to Sponsor Radar. Eight of them can be played here, inside a robot's house.",
+      "23 finished projects you can open, from the number puzzle Sumday to Sponsor Radar. Eight of them can be played here, inside a robot's house.",
   },
   {
     id: "about",
