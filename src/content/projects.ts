@@ -32,9 +32,9 @@ export const PROJECTS: readonly Project[] = [
   { name: "3D Effects", line: "A gallery of 50 small web effects.", tech: "React, Framer Motion, CSS", open: LIVE("3d-effects"), code: CODE("Effects"), play: true },
 ];
 const DRAWERS: readonly (readonly [name: string, line: string, open: string, repo: string | null])[] = [
-  ["Entertainment Hub", "Movies and TV.", LIVE("entertainment-hub"), "Entertainment-Hub"], ["Notable", "Notes.", LIVE("notable"), "Notable"], ["Code-Pic", "Pictures of code.", LIVE("codepic"), "Code-Pic"], ["InQUIZitive", "A quiz.", LIVE("inquizitive"), "INQUIZITIVE"], ["Flash-R", "Flash cards.", LIVE("flashr"), "FlashR"],
-  ["React Foodie", "Recipes.", "https://abhijeet-palanki-reactfoodie.netlify.app", "React-Foodie"], ["Deliciious", "Recipes.", LIVE("deliciious"), "Deliciious"], ["CodePen", "A code playground.", LIVE("codepen"), "CodePen"], ["Budgetary", "Budgets.", LIVE("budgetary"), "Budgetary"], ["Budget Calculator", "Budgets, built with Angular.", LIVE("ngbudget"), "Budget-Calc"],
-  ["CrypTracker", "Coin prices.", LIVE("cryptracker"), null], ["GIF Finder", "Search for GIFs.", LIVE("gif-finder"), "GIF-Finder"], ["WorDictionary", "A dictionary.", LIVE("wordictionary"), "Wordictionary"], ["Quotr", "Quotes.", LIVE("quotr"), "Quotr"], ["Hangman", "The word game.", LIVE("hangman"), "Hangman"],
+  ["Notable", "Notes.", LIVE("notable"), "Notable"], ["Code-Pic", "Pictures of code.", LIVE("codepic"), "Code-Pic"], ["InQUIZitive", "A quiz.", LIVE("inquizitive"), "INQUIZITIVE"], ["Flash-R", "Flash cards.", LIVE("flashr"), "FlashR"],
+  ["CodePen", "A code playground.", LIVE("codepen"), "CodePen"], ["Budgetary", "Budgets.", LIVE("budgetary"), "Budgetary"], ["Budget Calculator", "Budgets, built with Angular.", LIVE("ngbudget"), "Budget-Calc"],
+  ["CrypTracker", "Coin prices.", LIVE("cryptracker"), null], ["WorDictionary", "A dictionary.", LIVE("wordictionary"), "Wordictionary"], ["Quotr", "Quotes.", LIVE("quotr"), "Quotr"], ["Hangman", "The word game.", LIVE("hangman"), "Hangman"],
   ["XOXO", "Tic tac toe.", LIVE("xoxo"), "xoxo"], ["Calendar", "A calendar.", LIVE("calendar"), "Calendar"], ["Tipped", "A tip calculator.", LIVE("tipped"), "Tipped"], ["Hooks", "React hooks shown working.", LIVE("hooks"), "Hooks"], ["JS4Fun", "108 mini projects.", LIVE("js4fun"), "JS4Fun"],
 ];
 /** The smaller ones, a drawer each. */

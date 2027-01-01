@@ -52,7 +52,7 @@ const MAIN: readonly TourStop[] = [
     key: "project",
     section: "projects",
     title: "Best project",
-    lines: ["This is Sponsor Radar, one of my 28 finished projects.", "It shows which companies hiring frontend engineers really sponsor visas.", "It checks 56 job boards every night, so you never wait for them."],
+    lines: ["This is Sponsor Radar, one of my 24 finished projects.", "It shows which companies hiring frontend engineers really sponsor visas.", "It checks 56 job boards every night, so you never wait for them."],
   },
   FINISH,
 ];
