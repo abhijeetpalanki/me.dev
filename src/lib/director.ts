@@ -1,7 +1,7 @@
 import type { SectionId } from "@/content/site";
 import { SECTIONS } from "@/content/site";
 import { JOBS } from "@/content/jobs";
-import { PROJECTS, RADAR, SMALL, STEPS_BUILT } from "@/content/projects";
+import { PROJECTS, RADAR, SMALL, stepsOf, type Step } from "@/content/projects";
 import { CREW, MEDAL, skillsAt, type CrewSkill, type Workplace } from "@/content/skills";
 import { STORY } from "@/content/story";
 import { TOLD, type Told } from "@/content/told";
@@ -793,15 +793,19 @@ export class Director {
       else s.visit(8, to - 8);
     });
   }
-  /** Tells how the project of this room was built, one step of three at a time, with a drawing. -1 and 3 lead back to the room. */
+  /** How the project of this room was built. Empty where that isn't told. */
+  get steps(): readonly Step[] {
+    const project = PROJECTS[this.stage?.house.view ?? -1];
+    return project ? stepsOf(project) : [];
+  }
+  /** Tells how the project of this room was built, one step at a time, with a drawing. -1 and the one after the last lead back to the room. */
   tellBuilt(step: number): void {
     this.act((s) => {
-      const how = s.whole ? PROJECTS[s.house.view]?.built : undefined;
-      if (!how) return;
-      const built = step >= 0 && step < STEPS_BUILT.length ? step : -1;
+      const { steps } = this;
+      if (!s.whole || !steps.length) return;
+      const built = step >= 0 && step < steps.length ? step : -1;
       s.house.screen(built >= 0, built);
-      const [name, key] = STEPS_BUILT[Math.max(0, built)];
-      this.set({ house: { ...this.state.house, built }, say: built < 0 ? "Back in the room" : `${name}. ${how[key]}` });
+      this.set({ house: { ...this.state.house, built }, say: built < 0 ? "Back in the room" : `${steps[built].title}. ${steps[built].text}` });
     });
   }
   /** Rolls down a picture of the live project. True when there is one, so the link can wait for it. */

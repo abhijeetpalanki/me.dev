@@ -309,7 +309,7 @@ export class Input {
     if (built >= 0) {
       if (key === "Escape") director.tellBuilt(-1);
       else if (key === "Enter" || key === " ") director.tellBuilt(built + 1);
-      else if (side) director.tellBuilt(Math.max(0, Math.min(2, built + side)));
+      else if (side) director.tellBuilt(Math.max(0, Math.min(director.steps.length - 1, built + side)));
       if (key !== "PageDown" && key !== "PageUp") return true;
     }
     if (key === "Escape") {

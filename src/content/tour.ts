@@ -107,8 +107,8 @@ const WEB: readonly TourStop[] = [
   {
     key: "muse",
     section: "projects",
-    title: "Muse",
-    lines: ["I built Muse in Next.js for the 14 novels I’ve written.", "A 3D scene beside the text changes with the paragraph you’re reading."],
+    title: "AbhiYourPal Originals",
+    lines: ["I built AbhiYourPal Originals in Next.js for the 14 novels I’ve written.", "A 3D scene beside the text changes with the paragraph you’re reading."],
   },
   FINISH,
 ];
@@ -133,6 +133,12 @@ const APPS: readonly TourStop[] = [
     section: "projects",
     title: "Sumday",
     lines: ["This is Sumday, the daily number puzzle I built with Expo and React Native.", "Everyone gets the same five puzzles each day.", "It needs no account, and it collects nothing about the player."],
+  },
+  {
+    key: "muse",
+    section: "projects",
+    title: "AbhiYourPal Originals",
+    lines: ["This is AbhiYourPal Originals, my second Expo app: 14 novels, and they open offline.", "It keeps your place in every book, and it can read a chapter aloud."],
   },
   FINISH,
 ];

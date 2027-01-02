@@ -9,7 +9,7 @@ import { setPaused } from "./motion";
 
 const roomOf = (name: string) => PROJECTS.findIndex((p) => p.name === name);
 const RADAR_ROOM = roomOf("Sponsor Radar");
-const MUSE_ROOM = roomOf("Muse");
+const MUSE_ROOM = roomOf("AbhiYourPal Originals");
 const SUMDAY_ROOM = roomOf("Sumday");
 /** The robot takes this long between two moves of a puzzle, in milliseconds. */
 const MOVE = 950;

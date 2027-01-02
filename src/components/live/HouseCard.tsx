@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 
 import { ProjectItem } from "@/components/words/ProjectList";
-import { PROJECTS, SMALL, STEPS_BUILT } from "@/content/projects";
+import { PROJECTS, SMALL, stepsOf } from "@/content/projects";
 import type { Director } from "@/lib/director";
 import type { LiveState } from "@/lib/live-state";
 import { PREVIEW } from "@/lib/preview";
@@ -31,7 +31,9 @@ export function HouseCard({ director, house }: { director: Director; house: Live
       shown.current = "";
     };
   }, [view, drawer]);
-  const how = built >= 0 ? project?.built : undefined;
+  const steps = project ? stepsOf(project) : [];
+  const how = steps[built];
+  const next = steps[built + 1];
   const wasBuilt = useRef(-1);
   useEffect(() => {
     // the buttons change with every step, so the keyboard goes on at the first one, or where it came from
@@ -71,20 +73,20 @@ export function HouseCard({ director, house }: { director: Director; house: Live
           {how ? (
             <div className="card-text" key="how">
               <p className="gold">
-                How I built {project.name}, {built + 1} of {STEPS_BUILT.length}
+                How I built {how.of}, {how.at + 1} of {steps.filter((s) => s.of === how.of).length}
               </p>
-              <h2>{STEPS_BUILT[built][0]}</h2>
-              <p>{how[STEPS_BUILT[built][1]]}</p>
+              <h2>{how.title}</h2>
+              <p>{how.text}</p>
               <div className="acts">
                 <button type="button" className="button" onClick={(e) => tell(e, built + 1)}>
-                  {built < STEPS_BUILT.length - 1 ? "Next" : "Back to the room"}
+                  {next ? "Next" : "Back to the room"}
                 </button>
                 {built > 0 ? (
                   <button type="button" className="button quiet" onClick={(e) => tell(e, built - 1)}>
                     Back
                   </button>
                 ) : null}
-                {built < STEPS_BUILT.length - 1 ? (
+                {next ? (
                   <button type="button" className="button quiet" onClick={(e) => tell(e, -1)}>
                     Close
                   </button>
@@ -98,8 +100,16 @@ export function HouseCard({ director, house }: { director: Director; house: Live
                 <p>{project.read ? `${project.line} ${project.read}` : project.line}</p>
                 {told ? <p className="told">{told}</p> : null}
                 <div className="acts">
-                  <a className="button" href={project.open} target="_blank" rel="noopener" onClick={open}>
-                    Open<span className="sr"> {project.name} (opens in a new tab)</span>
+                  {project.app ? (
+                    <a className="button" href={project.app} target="_blank" rel="noopener">
+                      Try the app<span className="sr">, {project.name} (opens in a new tab)</span>
+                    </a>
+                  ) : null}
+                  <a className={project.app ? "button quiet" : "button"} href={project.open} target="_blank" rel="noopener" onClick={open}>
+                    {project.app ? "Website" : "Open"}
+                    <span className="sr">
+                      {project.app ? " of" : ""} {project.name} (opens in a new tab)
+                    </span>
                   </a>
                   {project.code ? (
                     <a className="button quiet" href={project.code} target="_blank" rel="noopener">

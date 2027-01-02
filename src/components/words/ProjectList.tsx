@@ -11,19 +11,27 @@ export function ProjectItem({ project, level, how = false }: { project: Project;
         {project.line}
         {project.tech ? ` ${project.tech}.` : ""}
       </p>
-      {how && built ? (
-        <dl className="built">
+      {(how ? (built ?? []) : []).map((b) => (
+        <dl key={b.of ?? project.name} className="built" aria-label={b.of ? `How I built ${b.of}` : undefined}>
           {STEPS_BUILT.map(([name, key]) => (
             <div key={key}>
-              <dt>{name}</dt>
-              <dd>{built[key]}</dd>
+              <dt>{b.of ? `${name}, ${b.of}` : name}</dt>
+              <dd>{b[key]}</dd>
             </div>
           ))}
         </dl>
-      ) : null}
+      ))}
       <p className="acts">
-        <a className="button" href={project.open} target="_blank" rel="noopener">
-          Open<span className="sr"> {project.name} (opens in a new tab)</span>
+        {project.app ? (
+          <a className="button" href={project.app} target="_blank" rel="noopener">
+            Try the app<span className="sr">, {project.name} (opens in a new tab)</span>
+          </a>
+        ) : null}
+        <a className={project.app ? "button quiet" : "button"} href={project.open} target="_blank" rel="noopener">
+          {project.app ? "Website" : "Open"}
+          <span className="sr">
+            {project.app ? " of" : ""} {project.name} (opens in a new tab)
+          </span>
         </a>
         {project.code ? (
           <a className="button quiet" href={project.code} target="_blank" rel="noopener">

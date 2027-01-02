@@ -12,15 +12,23 @@ import robot from "@/images/robot.webp";
 import { Page } from "./Page";
 
 const now = JOBS[JOBS.length - 1];
-const openProject = (name: string) => (
-  <>
-    <a href={PROJECTS.find((p) => p.name === name)?.open} target="_blank" rel="noopener">
-      Open {name}
-      <span className="sr"> (opens in a new tab)</span>
-    </a>
-    <SectionLink id="projects">All my projects</SectionLink>
-  </>
-);
+const openProject = (name: string) => {
+  const project = PROJECTS.find((p) => p.name === name);
+  return (
+    <>
+      {project?.app ? (
+        <a href={project.app} target="_blank" rel="noopener">
+          Try the app<span className="sr">, {name} (opens in a new tab)</span>
+        </a>
+      ) : null}
+      <a href={project?.open} target="_blank" rel="noopener">
+        Open {name}
+        <span className="sr"> (opens in a new tab)</span>
+      </a>
+      <SectionLink id="projects">All my projects</SectionLink>
+    </>
+  );
+};
 /** Where each stop of a tour leads. */
 const LINKS: Record<string, ReactNode> = {
   job: <SectionLink id="jobs">All my jobs</SectionLink>,
@@ -32,7 +40,7 @@ const LINKS: Record<string, ReactNode> = {
   ordering: <SectionLink id="jobs">All my jobs</SectionLink>,
   speed: <SectionLink id="skills">All my skills</SectionLink>,
   tests: <SectionLink id="skills">All my skills</SectionLink>,
-  muse: openProject("Muse"),
+  muse: openProject("AbhiYourPal Originals"),
   native: <SectionLink id="skills">All my skills</SectionLink>,
   sumday: openProject("Sumday"),
   finish: (

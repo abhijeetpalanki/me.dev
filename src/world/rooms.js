@@ -1,4 +1,4 @@
-// What stands in the last five rooms, how each is played, and what the robot does with it: Muse, Shirty, Beat Maker, Mapped and 3D Effects.
+// What stands in the last five rooms, how each is played, and what the robot does with it: AbhiYourPal Originals, Shirty, Beat Maker, Mapped and 3D Effects.
 import { Color, Vector3 } from "three";
 import { COLOR } from "./robot.js";
 import { turn } from "./pose.js";
@@ -14,7 +14,7 @@ export const [SUM, RAD, TWO, MUSE, SHIRT, BEAT, MAP, FX] = [0, 1, 2, 3, 4, 5, 6,
 /** The middle of each room's floor. */
 export const SPOT = [[0, 3], [1, 3], [0, 2], [1, 2], [0, 1], [1, 1], [0, 0], [1, 0]].map(([c, r]) => V(X[c], Y(r), 0));
 
-// ---- Muse: a big book on a stand. A page is drawn round the spine: x across it, y up it, z out of it
+// ---- AbhiYourPal Originals: a big book on a stand. A page is drawn round the spine: x across it, y up it, z out of it
 const M_AT = V(0.215, 0.105, 0.3), M_TILT = turn(-0.57, 0, 0), M_OPEN = 0.16, BOOKS = ["#2ad4c0", "#e4574c", "#f0b84a", "#5d7df0", "#b15df0", "#f4efe2", "#3fae6a", "#f2784b", "#4fb8e8", "#d14fb8", "#e8857c", "#8fb34a", "#8a4be8", "#f6d36b"].map((c) => [ink(c, { glow: 0.22 }), ink(c, { glow: 0.95 })]), page = (a) => M_TILT.clone().multiply(turn(0, -a, 0)), PI = Math.PI;
 const bookAt = (i) => V(-0.07 + (i % 7) * 0.092, (i < 7 ? 0.71 : 0.47) + 0.017, -0.325), bookTall = (i) => 0.13 + ((i * 7 + (i > 6 ? 3 : 0)) % 4) * 0.014;
 // ---- Shirty: a shirt of soft blocks, five colors, four prints
@@ -63,12 +63,12 @@ export class Rooms {
   /** Everything in the five rooms is back in its place. */
   get tidy() { return !this.leaf && Math.abs(this.ballX) < 0.0005 && this.cells.every((c) => c.u === 1) && this.sign6 === 0 && this.hits.every((h) => h.t > 0.5); }
 
-  // ---- Muse
+  // ---- AbhiYourPal Originals
   /** Opens the book at a novel. The page turns forward for a later one, back for an earlier one. held: a finger has the page. */
   open(i, held = false) {
     if (this.bot.where !== MUSE || this.bot.fly || this.leaf) return false; const n = NOVELS.length, to = ((i % n) + n) % n; if (to === this.novel) return false; const d = i > this.novel ? 1 : -1, was = this.novel; this.did(); this.leaf = { d, was, to, u: 0, held, v: 0 }; const a = d > 0 ? was : to, b = d > 0 ? to : was; this.leafA.t = NOVELS[a].page; this.leafB.t = String(b + 1); this.pages[0].l.t = NOVELS[b].page; this.pages[1].l.t = String(a + 1); if (!held) this.arrive(); return true;
   }
-  arrive() { const N = NOVELS[(this.novel = this.leaf.to)]; this.leaf.told = true; this.tell(`${N.name}. ${N.kind}, ${N.chapters} chapters${N.soon ? ", coming soon" : ""}.`); }
+  arrive() { const N = NOVELS[(this.novel = this.leaf.to)]; this.leaf.told = true; this.tell(`${N.name}. ${N.kind}, ${N.chapters} chapters.`); }
   /** A finger drags the page: how far across the screen it has gone, -1 to 1. */
   drag(dx) { const L = this.leaf; if (!L) { if (Math.abs(dx) > 0.03) this.open(this.novel + (dx < 0 ? 1 : -1), true); return; } if (L.held) L.goal = clamp((-dx * L.d - 0.03) * 1.9, 0, 1); }
   /** Lets go of the page: past a third it goes over, before that it falls back. */

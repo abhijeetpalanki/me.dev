@@ -1918,6 +1918,17 @@ body:has(.lost) .controls {
     top: 96px;
   }
 }
+/* a phone on its side has no room for every line, so the buttons come first */
+@media (max-height: 400px) and (min-width: 560px) and (min-aspect-ratio: 1/1) {
+  .card.tells-how {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+  .card.tells-how .gold,
+  .card.tells-how .told {
+    display: none;
+  }
+}
 /* the smallest phones on their side: two buttons in a row */
 @media (max-height: 480px) and (min-width: 560px) and (max-width: 740px) and (min-aspect-ratio: 1/1) {
   .home-acts {

@@ -1,4 +1,4 @@
-// The line drawings behind "How I built it": three for each of three projects, one for every step.
+// The line drawings behind "How I built it": one for every step that a project tells, in the same order.
 // A drawing is kept as a picture in which red says how much ink is there, green when the pen comes by, and blue whether it is ivory in place of gold.
 export const WIDE = 1024, HIGH = 640;
 const TAU = Math.PI * 2, clamp = (v, a = 0, b = 1) => Math.min(Math.max(v, a), b);
@@ -34,6 +34,10 @@ const sun = (P, x, y, r, o) => { P.ring(x, y, r, o); for (let i = 0; i < 8; i++)
 const page = (P, x, y, w, h, read) => { P.box(x, y, w, h, 14); const n = 4, room = (h - 50) / n; for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) P.line([[x + 34, y + 44 + i * room + k * 22], [x + 34 + (w - 68) * (k === 2 ? 0.6 : 1), y + 44 + i * room + k * 22]], { wide: i === read ? 9 : 4.5, ink: i === read ? 1 : 0 }); return [x + w, y + 66 + read * room]; };
 const boards = (P, x, y, cols, rows, gap, size, broken = -1) => P.together(...Array.from({ length: rows }, (_, r) => () => { for (let c = 0; c < cols; c++) { const a = x + c * gap, b = y + r * gap; if (r * cols + c === broken) P.cross(a + size / 2, b + size / 2, size * 0.42, { wide: 7, ink: 1 }); else P.box(a, b, size, size, 5, { wide: 3.5 }); } }));
 const sheet = (P, x, y, w, h, lines = 4) => { const f = w * 0.24; P.line([[x + w - f, y], [x, y], [x, y + h], [x + w, y + h], [x + w, y + f], [x + w - f, y], [x + w - f, y + f], [x + w, y + f]]); for (let i = 0; i < lines; i++) P.line([[x + w * 0.18, y + h * 0.36 + i * h * 0.14], [x + w * (i % 2 ? 0.66 : 0.82), y + h * 0.36 + i * h * 0.14]], { wide: 5, ink: 1 }); };
+/** Books side by side on a board. One of them can be in the other ink. */
+const shelf = (P, x, y, n, gap, h, lit) => { for (let i = 0; i < n; i++) { const t = h - ((i * 7) % 4) * 7; P.box(x + i * gap, y - t, gap - 8, t, 4, { wide: 5, ink: i === lit ? 1 : 0 }); } P.line([[x - 8, y + 8], [x + n * gap, y + 8]], { wide: 7 }); };
+/** A bookmark that hangs over the left edge of a page, at a line. */
+const ribbon = (P, x, y) => P.line([[x + 12, y - 17], [x - 44, y - 17], [x - 26, y], [x - 44, y + 17], [x + 12, y + 17]], { ink: 1, wide: 9 });
 
 const DRAW = {
   // Sumday: the same five for everyone / a date becomes five, and each is solved first / only a phone, nothing behind it
@@ -48,8 +52,12 @@ const DRAW = {
     (P) => { boards(P, 100, 116, 8, 7, 56, 36); P.together(...[0, 1, 2, 3, 4].map((i) => () => P.curve((t) => [570 + 140 * t, 170 + i * 75 + (320 - 170 - i * 75) * (t * t * (3 - 2 * t))], 24, { wide: 5, ink: 1 }))); sheet(P, 740, 190, 190, 260); },
     (P) => { P.box(110, 160, 400, 320, 18); P.line([[110, 218], [510, 218]]); for (let i = 0; i < 3; i++) P.dot(142 + i * 28, 189, 7); for (let i = 0; i < 4; i++) P.line([[150, 268 + i * 46], [i % 2 ? 380 : 450, 268 + i * 46]], { wide: 6 }); P.tick(424, 420, 34, { ink: 1, wide: 12 }); P.line([[588, 130], [588, 510]], { ink: 1, wide: 12, dash: 26 }); boards(P, 660, 182, 5, 5, 58, 38, 12); },
   ],
-  // Muse: a book with a world in it / the scene next to the paragraph / the scene follows, the eye stays on the text
+  // AbhiYourPal Originals, the app: a book with no signal / the whole shelf inside the phone, and a new copy goes in beside the open one / the ribbon stays with its line
+  // and the website: a book with a world in it / the scene next to the paragraph / the scene follows, the eye stays on the text
   3: [
+    (P) => { phone(P, 250, 120, 220, 400); book(P, 360, 290, 78, 92); for (let i = 0; i < 2; i++) P.line([[282, 430 + i * 30], [i ? 390 : 438, 430 + i * 30]], { wide: 5 }); const x = 720, y = 400; P.dot(x, y, 13); for (const r of [62, 116, 170]) P.ring(x, y, r, { from: -2.3, turn: 1.46, wide: 9 }); P.line([[590, 440], [850, 180]], { ink: 1, wide: 14 }); },
+    (P) => { phone(P, 560, 90, 290, 460); P.together(() => shelf(P, 592, 248, 7, 33, 92, 2), () => shelf(P, 592, 374, 7, 33, 92, -1)); book(P, 705, 458, 66, 54); sheet(P, 150, 200, 150, 200); P.arrow(330, 300, 530, 236, { ink: 1, dash: 16 }); P.tick(225, 470, 30, { ink: 1, wide: 11 }); },
+    (P) => { const [, y] = page(P, 120, 110, 320, 420, 1), [, z] = page(P, 600, 110, 320, 420, 2); ribbon(P, 120, y); P.arrow(462, y, 538, z - 12, { ink: 1, dash: 16 }); ribbon(P, 600, z); },
     (P) => { book(P, 512, 400, 270, 130); hills(P, 300, 372, 420, { ink: 1, wide: 8 }); moon(P, 720, 170, 46, { ink: 1, wide: 8 }); for (const [x, y] of [[330, 180], [420, 118], [560, 90], [838, 120], [250, 270]]) { P.line([[x - 11, y], [x + 11, y]], { wide: 5 }); P.line([[x, y - 11], [x, y + 11]], { wide: 5 }); } },
     (P) => { const [x, y] = page(P, 110, 110, 330, 420, 1); P.box(580, 150, 340, 340, 18, { ink: 1 }); P.arrow(x + 20, y, 556, 300, { ink: 1, dash: 16 }); hills(P, 600, 450, 300, { wide: 8 }); moon(P, 830, 240, 40, { wide: 8 }); },
     (P) => { const [x, y] = page(P, 110, 110, 330, 420, 3); P.box(580, 150, 340, 340, 18, { ink: 1 }); P.arrow(x + 20, y, 556, 370, { ink: 1, dash: 16 }); P.curve((t) => [600 + 300 * t, 410 + 14 * Math.sin(t * TAU * 1.5)], 40, { wide: 8 }); P.curve((t) => [600 + 300 * t, 448 + 12 * Math.sin(t * TAU * 1.5 + 1)], 40, { wide: 8 }); sun(P, 750, 266, 44, { wide: 8 }); P.arrow(62, 170, 62, 480, { ink: 1 }); },
